@@ -144,6 +144,7 @@ const eShopWorldServices = {
      */
     getPreorderServiceV2: function () {
         let eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
+        const eswLogHelper = require('*/cartridge/scripts/helper/eswLogHelper');
         let preorderCheckoutServiceName = eswHelper.getCheckoutServiceName();
         let preorderServicev2 = LocalServiceRegistry.createService(preorderCheckoutServiceName, {
             createRequest: function (service, params) {
@@ -156,21 +157,21 @@ const eShopWorldServices = {
                     ? eswHelper.getRussianStorageDataUrl()
                     : resolvedUrl;
                 service.setRequestMethod('post');
-                eswHelper.eswInfoLogger('Esw Pre Order Request : ', params);
+                eswHelper.eswInfoLogger('Esw Pre Order Request : ', eswLogHelper.sanitizeLogMessage(params));
                 return params;
             },
             parseResponse: function (service, listOutput) {
-                eswHelper.eswInfoLogger('Esw Pre Order Response', listOutput.text);
+                eswHelper.eswInfoLogger('Esw Pre Order Response', eswLogHelper.sanitizeLogMessage(listOutput.text));
                 return listOutput.text;
             },
             filterLogMessage: function (message) {
-                return message;
+                return eswLogHelper.sanitizeLogMessage(message);
             },
             getRequestLogMessage: function (serviceRequest) {
-                return serviceRequest;
+                return eswLogHelper.sanitizeLogMessage(serviceRequest);
             },
             getResponseLogMessage: function (serviceResponse) {
-                return serviceResponse;
+                return eswLogHelper.sanitizeLogMessage(serviceResponse);
             }
         });
         return preorderServicev2;

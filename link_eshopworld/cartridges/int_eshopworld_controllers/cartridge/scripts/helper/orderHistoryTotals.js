@@ -2,6 +2,7 @@ const formatMoney = require('dw/util/StringUtils').formatMoney;
 const eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
 const collections = require('*/cartridge/scripts/util/collections');
 const Money = require('dw/value/Money');
+const ocHelper = require('*/cartridge/scripts/helper/orderConfirmationHelper').getEswOcHelper();
 
 /**
  * get subtotal for calculated price model on order history.
@@ -79,16 +80,64 @@ function orderTotals(lineItemContainer) {
         priceAdjustments: ''
     };
     if (lineItemContainer) {
-        let eswShopperCurrencyCode = 'originalOrder' in lineItemContainer ? lineItemContainer.originalOrder.custom.eswShopperCurrencyCode : null;
+        let eswShopperCurrencyCode = null;
+        if ('originalOrder' in lineItemContainer) {
+            let currencyObj = ocHelper.getEswOrderAttribute(lineItemContainer.currentOrder, 'checkoutTotal');
+            if (currencyObj && typeof currencyObj === 'object') {
+                eswShopperCurrencyCode = currencyObj.shopper.currency;
+            } else {
+                currencyObj = ocHelper.getEswOrderAttribute(lineItemContainer.currentOrder, 'shopperCurrencyPaymentAmount');
+                if (currencyObj) {
+                    eswShopperCurrencyCode = currencyObj.substring(0, 3);
+                }
+            }
+        }
+        let deliveryOptionobj = 'originalOrder' in lineItemContainer ? ocHelper.getEswOrderAttribute(lineItemContainer.currentOrder, 'deliveryOption') : null,
+            deliveryOption;
+        if (lineItemContainer instanceof dw.order.Order) {
+            deliveryOptionobj = ocHelper.getEswOrderAttribute(lineItemContainer.currentOrder, 'deliveryOption');
+            if (!empty(deliveryOptionobj) && !empty(deliveryOptionobj.deliveryOptionPriceInfo)) {
+                let priceInfo = deliveryOptionobj.deliveryOptionPriceInfo.price;
+                if (!empty(priceInfo) && !empty(priceInfo.shopper) && !empty(priceInfo.shopper.amount)) {
+                    deliveryOption = Number(priceInfo.shopper.amount);
+                }
+            } else if ('shopperCurrencyDeliveryPriceInfo' in deliveryOptionobj) {
+                deliveryOption = Number(deliveryOptionobj.shopperCurrencyDeliveryPriceInfo.price.substring(3));
+            } else {
+                deliveryOptionobj = ocHelper.getEswOrderAttribute(lineItemContainer.currentOrder, 'charges', '', true);
+                deliveryOption = Number(deliveryOptionobj.shopperCurrencyDelivery.substring(3)) +
+                    Number(deliveryOptionobj.shopperCurrencyDeliveryDuty.substring(3)) +
+                    Number(deliveryOptionobj.shopperCurrencyDeliveryTaxes.substring(3));
+            }
+        }
         orderTotalsObject.subTotal = (eswShopperCurrencyCode != null) ? getCalculatedSubTotal(lineItemContainer, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.getAdjustedMerchandizeTotalPrice(false).decimalValue, lineItemContainer.getCurrencyCode());
-        orderTotalsObject.totalShippingCost = (eswShopperCurrencyCode != null) ? getOrderTotals(lineItemContainer.originalOrder.custom.eswShopperCurrencyDeliveryPriceInfo, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.shippingTotalPrice.decimalValue, lineItemContainer.getCurrencyCode());
+        orderTotalsObject.totalShippingCost = (eswShopperCurrencyCode != null) ? getOrderTotals(deliveryOption, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.shippingTotalPrice.decimalValue, lineItemContainer.getCurrencyCode());
 
         if (orderTotalsObject.totalShippingCost === '-') {
             orderTotalsObject.totalTax = '-';
             orderTotalsObject.grandTotal = '-';
         } else if (orderTotalsObject.totalShippingCost !== '-') {
-            orderTotalsObject.grandTotal = (eswShopperCurrencyCode != null) ? getOrderTotals(lineItemContainer.originalOrder.custom.eswShopperCurrencyPaymentAmount, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.totalGrossPrice.decimalValue, lineItemContainer.getCurrencyCode());
-            orderTotalsObject.totalTax = (eswShopperCurrencyCode != null && !empty(lineItemContainer.originalOrder.custom.eswShopperCurrencyTaxes)) ? getOrderTotals(lineItemContainer.originalOrder.custom.eswShopperCurrencyTaxes, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.totalTax.decimalValue, lineItemContainer.getCurrencyCode());
+            let eswShopperCurrencyPaymentAmount,
+                eswShopperCurrencyTaxes;
+            if (lineItemContainer instanceof dw.order.Order) {
+                eswShopperCurrencyPaymentAmount = ocHelper.getEswOrderAttribute(lineItemContainer.currentOrder ,'shopperCurrencyPaymentAmount');
+                if (empty(eswShopperCurrencyPaymentAmount)) {
+                    let checkoutTotal = ocHelper.getEswOrderAttribute(lineItemContainer.currentOrder ,'checkoutTotal');
+                    if (!empty(checkoutTotal)) {
+                        eswShopperCurrencyPaymentAmount = Number(checkoutTotal.shopper.amount);
+                    }
+                } else {
+                    eswShopperCurrencyPaymentAmount = Number(eswShopperCurrencyPaymentAmount);
+                }
+                let eswShopperCurrencyTaxesObj = ocHelper.getEswOrderAttribute(lineItemContainer.currentOrder ,'charges');
+                if (!empty(eswShopperCurrencyTaxesObj) && 'taxes' in eswShopperCurrencyTaxesObj) {
+                    eswShopperCurrencyTaxes = Number(eswShopperCurrencyTaxesObj.taxes.shopper.amount);
+                } else if (!empty(eswShopperCurrencyTaxesObj) && 'shopperCurrencyTaxes' in eswShopperCurrencyTaxesObj) {
+                    eswShopperCurrencyTaxes = Number(eswShopperCurrencyTaxesObj.shopperCurrencyTaxes.substring(3));
+                }
+            }
+            orderTotalsObject.grandTotal = (eswShopperCurrencyCode != null) ? getOrderTotals(eswShopperCurrencyPaymentAmount, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.totalGrossPrice.decimalValue, lineItemContainer.getCurrencyCode());
+            orderTotalsObject.totalTax = (eswShopperCurrencyCode != null && !empty(eswShopperCurrencyTaxes)) ? getOrderTotals(eswShopperCurrencyTaxes, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.totalTax.decimalValue, lineItemContainer.getCurrencyCode());
         }
         /* This Block handles order/ shipping discount for Account Order History (AOH) page
     	   For now, not showing any order/ shipping discount on AOH when order is placed with ESW checkout.
@@ -102,13 +151,9 @@ function orderTotals(lineItemContainer) {
         if (eswHelper.isEswNativeShippingHidden() && eswHelper.isSelectedCountryOverrideShippingEnabled()) {
             orderTotalsObject.cartPageShippingCost = eswHelper.isESWSupportedCountry() ? getEswCartShippingCost(lineItemContainer.adjustedShippingTotalPrice) : null;
             if (orderTotalsObject.grandTotal !== '-' && !empty(eswShopperCurrencyCode)) {
-                let shippingCost = parseFloat(eswHelper
-                    .getOrderTotalWithShippingCost(getEswCartShippingCost(lineItemContainer.shippingTotalPrice))
-                    .replace(/[^\d.]/g, ''));
-
                 let grandTotal = parseFloat(orderTotalsObject.grandTotal.replace(/[^\d.]/g, ''));
 
-                let totalPrice = new Money(grandTotal + shippingCost, eswShopperCurrencyCode);
+                let totalPrice = new Money(grandTotal, eswShopperCurrencyCode);
 
                 orderTotalsObject.grandTotal = formatMoney(totalPrice);
             } else {

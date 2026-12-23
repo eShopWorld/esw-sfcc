@@ -9,6 +9,7 @@ const StringUtils = require('dw/util/StringUtils');
 const URLUtils = require('dw/web/URLUtils');
 const Currency = require('dw/util/Currency');
 const Logger = require('dw/system/Logger');
+const Constants = require('*/cartridge/scripts/util/Constants');
 
 /**
  * function to get the product line item metadata.
@@ -147,20 +148,30 @@ function getProductUnitPriceInfo(item, order, localizeObj, conversionPrefs, prom
     if (!empty(order) && !empty(conversionPrefs) && 'selectedRoundingRule' in conversionPrefs) {
         currencyExponent = conversionPrefs.selectedRoundingRule[0].currencyExponent;
     }
-    let pricingHelper = require('*/cartridge/scripts/helper/eswPricingHelper').eswPricingHelper;
+    const eswCoreApiHelper = require('*/cartridge/scripts/helper/eswCoreApiHelper');
+    const pricingHelper = require('*/cartridge/scripts/helper/eswPricingHelper').eswPricingHelper;
     let finalPrice;
     let itemDiscounts = [],
         currencyCode,
         discountedAmount,
         productUnitPriceInfo,
         itemDiscount = {};
+    let isScapiRequest = request.isSCAPI();
+    let responseMapping = null;
+    if (isScapiRequest) {
+        responseMapping = eswCoreApiHelper.headlessSiteMappingValue();
+    }
+    let isPwaOrSfNextScapiRequest = isScapiRequest && (
+        responseMapping === Constants.PWA_MAPPING_MODE ||
+        responseMapping === Constants.SFNEXT_MAPPING_MODE
+    );
     try {
         if (!empty(order)) {
             finalPrice = pricingHelper.getConvertedPrice(item.basePrice.value, localizeObj, conversionPrefs);
         } else {
             finalPrice = eswHelper.getMoneyObject(item.basePrice.value, false, false).value;
         }
-        if (request.isSCAPI()) {
+        if (isScapiRequest) {
             currencyCode = localizeObj.localizeCountryObj.currencyCode;
             let selectedCountryDetail = eswHelper.getSelectedCountryDetail(localizeObj.localizeCountryObj.countryCode);
             let isFixedPriceCountry = selectedCountryDetail ? selectedCountryDetail.isFixedPriceModel : false;
@@ -174,7 +185,7 @@ function getProductUnitPriceInfo(item, order, localizeObj, conversionPrefs, prom
         // eslint-disable-next-line no-loop-func
         collections.forEach(item.priceAdjustments, function (priceAdjustment) {
             let promotionMessage = getProductPromotionMessage(priceAdjustment, item, (promotionsCalloutsMessages && 'productDiscounts' in promotionsCalloutsMessages ? promotionsCalloutsMessages.productDiscounts : ''), localizeObj);
-            if (priceAdjustment.appliedDiscount.type === 'FIXED_PRICE') {
+            if (priceAdjustment.appliedDiscount.type === 'FIXED_PRICE' && !isPwaOrSfNextScapiRequest) {
                 if (!empty(localizeObj)) {
                     let selectedCountryDetail = eswHelper.getCountryDetailByParam(request.httpParameters);
                     let selectedCountryLocalizeObj = eswHelper.getCountryLocalizeObj(selectedCountryDetail);
@@ -248,6 +259,15 @@ function getProductUnitPriceInfo(item, order, localizeObj, conversionPrefs, prom
  * @returns {Object} - cart discount converted price info
  */
 function getHeadlessCartDiscountamount(shopperCurrency, eachPriceAdjustment) {
+    if (request.isSCAPI() && eswHelper.isEswEnabledEmbeddedCheckout() &&
+        eachPriceAdjustment.custom && eachPriceAdjustment.custom.thresholdDiscountType === 'order') {
+        return eachPriceAdjustment.priceValue * -1;
+    }
+    if (eachPriceAdjustment.custom && eachPriceAdjustment.custom.thresholdDiscountType === 'order' &&
+        !eswHelper.isEswEnabledEmbeddedCheckout() &&
+        (request.isSCAPI() || empty(request.httpParameters['country-code']))) {
+        return eachPriceAdjustment.priceValue * -1;
+    }
     let isPwa = false;
     let selectedCountryDetail = null;
     let selectedCountryLocalizeObj = null;
@@ -335,7 +355,7 @@ function getCartDiscountPriceInfo(cart, beforeDiscountParam, shopperCurrency, is
             let discountValue;
             // skip priceadjustments and FXrates for threshold order level discounts only
             if (eachPriceAdjustment.custom && eachPriceAdjustment.custom.thresholdDiscountType === 'order') {
-                discountValue = empty(isExternalCall) ? eswHelper.getMoneyObject((eachPriceAdjustment.priceValue * -1), true, false, true).value : getHeadlessCartDiscountamount(shopperCurrency, eachPriceAdjustment);
+                discountValue = empty(isExternalCall) ? eachPriceAdjustment.priceValue * -1 : getHeadlessCartDiscountamount(shopperCurrency, eachPriceAdjustment);
             } else {
                 discountValue = empty(isExternalCall) ? eswHelper.getMoneyObject((eachPriceAdjustment.priceValue * -1), false, false, true).value : getHeadlessCartDiscountamount(shopperCurrency, eachPriceAdjustment);
             }
@@ -345,7 +365,7 @@ function getCartDiscountPriceInfo(cart, beforeDiscountParam, shopperCurrency, is
                     'description': eachPriceAdjustment.lineItemText,
                     'discount': {
                         'currency': currencyCode,
-                        'amount': discountValue.toFixed(currencyExponent)
+                        'amount': eachPriceAdjustment.custom.thresholdDiscountType === 'order' ? String(discountValue) : discountValue.toFixed(currencyExponent)
                     },
                     'beforeDiscount': {
                         'currency': currencyCode,

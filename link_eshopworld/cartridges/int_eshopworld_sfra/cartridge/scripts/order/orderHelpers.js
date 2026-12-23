@@ -11,6 +11,7 @@ const formatMoney = require('dw/util/StringUtils').formatMoney;
 const OrderModel = require('*/cartridge/models/order');
 const eswHelper = require('*/cartridge/scripts/helper/eswHelper').getEswHelper();
 const formatCurrency = require('*/cartridge/scripts/util/formatting').formatCurrency;
+const ocHelper = require('*/cartridge/scripts/helper/orderConfirmationHelper').getEswOcHelper();
 
 
 /**
@@ -189,7 +190,7 @@ function createEswPackageJson(eswOrderPkgJson, order) {
                 currency: staticItem.lineItemDetail.currency || 'N/A',
                 productImage: staticItem.lineItemDetail.productImage,
                 quantity: staticItem.qty ? staticItem.qty : 0,
-                total: staticItem.lineItemDetail.total ? formatMoney(new dw.value.Money(staticItem.lineItemDetail.total, order.custom.eswShopperCurrencyCode)) : 'N/A'
+                total: staticItem.lineItemDetail.total ? formatMoney(new dw.value.Money(staticItem.lineItemDetail.total, ocHelper.getEswOrderAttribute(order, 'eswShopperCurrencyCode', '', true))) : 'N/A'
             }
         });
     });
@@ -225,7 +226,7 @@ function getOrderDetails(req) {
             order,
             { config: config, countryCode: currentLocale.country, containerView: 'order' }
         );
-        orderModel.isEswOrder = 'custom' in order && 'eswOrderNo' in order.custom && !empty(order.custom.eswOrderNo);
+        orderModel.isEswOrder = ocHelper.getEswOrderAttribute(order ,'eShopWorldOrderNumber');
         if (eswHelper.isEswSplitShipmentEnabled() && ('eswPackageJSON' in order.custom && !empty(order.custom.eswPackageJSON))) {
             let eswOrderPkgJson = eswHelper.strToJson(order.custom.eswPackageJSON);
             orderModel.eswPackageJSON = createEswPackageJson(eswOrderPkgJson, order);

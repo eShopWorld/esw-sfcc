@@ -6,6 +6,7 @@
  * https://github.com/tracker1/node-rsa-pem-from-mod-exp
  */
 const Encoding = require('dw/crypto/Encoding');
+const jwtHelper = require('*/cartridge/scripts/jwt/jwtHelper');
 
 /**
  * Prepends a '00' to the hex string if the most significant bit is set.
@@ -60,8 +61,8 @@ function encodeLengthHex(n) {
  * @returns {string} The DER encoded public key in base64 format.
  */
 function getRSAPublicKey(modulus_b64, exponent_b64) {
-    let modulus = Encoding.fromBase64(modulus_b64);
-    let exponent = Encoding.fromBase64(exponent_b64);
+  let modulus = Encoding.fromBase64(jwtHelper.toBase64Encoded(modulus_b64));
+  let exponent = Encoding.fromBase64(jwtHelper.toBase64Encoded(exponent_b64));
 
     let modulus_hex = Encoding.toHex(modulus);
     let exponent_hex = Encoding.toHex(exponent);

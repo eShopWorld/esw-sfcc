@@ -294,10 +294,15 @@ function getHeadlessLocale(request) {
     const logger = require('dw/system/Logger');
     const Constants = require('*/cartridge/scripts/util/Constants');
     let locale = null;
+    // c_country header is forwarded by SCAPI and takes highest priority
+    let headerCountry = request.httpHeaders.get('c_country');
+    if (!empty(headerCountry)) {
+        locale = String(headerCountry).toUpperCase();
+    }
     // First, try to get from query parameters
     let httpParams = request.httpParameterMap;
     // Check for headless architecture (country-code parameter)
-    if (!empty(httpParams.get('country-code'))) {
+    if (empty(locale) && !empty(httpParams.get('country-code'))) {
         locale = httpParams.get('country-code').value;
     }
     // Check for PWA architecture (locale parameter)
@@ -380,10 +385,36 @@ function getHeadlessPriceConversion() {
 }
 
 /**
+ * Get content asset only if it exists, is online and has a non-empty body.markup
+ * Returns empty string when not present/online/empty.
+ * @param {string} contentAssetId
+ * @returns {string}
+ */
+function getContentAssetIfOnline(contentAssetId) {
+    try {
+        let ContentMgr = require('dw/content/ContentMgr');
+        let content = ContentMgr.getContent(contentAssetId);
+        if (!content) {
+            return '';
+        }
+        if (typeof content.isOnline !== 'function') {
+            return '';
+        }
+        if (!content.isOnline()) {
+            return '';
+        }
+        let body = content.custom && content.custom.body && content.custom.body.markup ? content.custom.body.markup : '';
+        return empty(body) ? '' : body;
+    } catch (e) {
+        return '';
+    }
+}
+
+/**
  * Rebuilds a basket using a custom SCAPI endpoint for headless and PWA architectures.
  */
 function rebuildBasket() {
-    let logger = require('dw/system/Logger'),
+    let logger = require('dw/system/Logger').getLogger('esw', 'abandonmentCart'),
         OrderMgr = require('dw/order/OrderMgr'),
         BasketMgr = require('dw/order/BasketMgr'),
         Transaction = require('dw/system/Transaction');
@@ -397,14 +428,27 @@ function rebuildBasket() {
     } catch (error) { /* empty */ }
     let responseJSON;
     try {
-        let eswClientLastOrderId = request.httpParameters.get('c_eswClientLastOrderId')[0];
+        let errRes =  {
+                ResponseCode: '400',
+                ResponseText: 'Error: Internal error'
+            };
+        let eswClientLastOrderId = request.httpParameterMap.get('c_eswClientLastOrderId').stringValue;
+        let eswOrderToken = request.httpParameterMap.get('c_eswOrderToken').stringValue;
+        if (empty(eswClientLastOrderId) || eswClientLastOrderId === 'null' || empty(eswOrderToken)) {
+            return errRes;
+        }
         let orderItems = { products: [] };
         let basketItems = { products: [] };
         let coupons = [];
         let order = null;
         // eslint-disable-next-line eqeqeq
         if (!empty(eswClientLastOrderId) && eswClientLastOrderId != 'null') {
-            order = OrderMgr.getOrder(eswClientLastOrderId);
+            order = OrderMgr.getOrder(eswClientLastOrderId, eswOrderToken);
+            if (!order) {
+                errRes.ResponseCode = '404';
+                errRes.ResponseText = 'Error: Order not found';
+                return errRes;
+            }
             if (order && !empty(order) && (order.status.value === dw.order.Order.ORDER_STATUS_FAILED
             || order.status.value === dw.order.Order.ORDER_STATUS_CREATED
             || order.status.value === dw.order.Order.ORDER_STATUS_NEW)) {
@@ -454,7 +498,8 @@ function rebuildBasket() {
                 }
                 response.setStatus(404);
                 return {
-                    Error: 'The order is either unavailable or was not successfully placed. Please verify the details and try again.'
+                    ResponseCode: '404',
+                    ResponseText: 'Error: Internal error'
                 };
             }
         }
@@ -472,19 +517,35 @@ function rebuildBasket() {
             basketItems: basketItems
         };
     } catch (e) {
-        logger.error('ESW abandonmentCart Error: {0}', e.message);
+        logger.error('ESW abandonmentCart Error: {0} {1}', e.message, e.stack);
         responseJSON = {
-            ResponseCode: '400',
-            ResponseText: 'Error: Internal error',
-            errorMessage: e.message
+            ResponseCode: '500',
+            ResponseText: 'Error: Internal error'
         };
     }
     return responseJSON;
 }
 
-function isPwaKitMappingEnabled(){
+function headlessSiteMappingValue() {
+    return pwaMappingValue();
+}
+
+function pwaMappingValue(){
     let Site = require('dw/system/Site').getCurrent();
-    return Site.getCustomPreferenceValue('eswIsPwaKitMappingEnabled') || false;
+    let legacyPwaEnabledFlag = Site.getCustomPreferenceValue('eswIsPwaKitMappingEnabled') || false;
+    let pwaMappingMode = null;
+
+    try {
+        let responseMappingMode = Site.getCustomPreferenceValue('eswHeadlessResponseMapping');
+
+        if ( responseMappingMode && !empty(responseMappingMode)) {
+            pwaMappingMode = responseMappingMode.displayValue.toLowerCase();
+        }
+    } catch (error) {
+        // Fallback to legacy behavior when the new preference is not available.
+        pwaMappingMode = legacyPwaEnabledFlag;
+    }
+    return pwaMappingMode;
 }
 
 /**
@@ -493,7 +554,9 @@ function isPwaKitMappingEnabled(){
  * @returns {string} The target attribute name to use
  */
 function getEswAttributeMapping(baseAttribute) {
-    var isPwaKitEnabled = isPwaKitMappingEnabled();
+    const Constants = require('*/cartridge/scripts/util/Constants');
+    let pwaMappingMode = pwaMappingValue();
+    let isPwaEnabled = pwaMappingMode === Constants.PWA_MAPPING_MODE || pwaMappingMode === Constants.SFNEXT_MAPPING_MODE || pwaMappingMode === true;
     
     let attributesMapping = {
         price: {
@@ -548,7 +611,7 @@ function getEswAttributeMapping(baseAttribute) {
     
     // If attribute mapping exists, return pwa or headless version based on flag
     if (attributesMapping[baseAttribute]) {
-        return isPwaKitEnabled ? attributesMapping[baseAttribute].pwa : attributesMapping[baseAttribute].headless;
+        return isPwaEnabled ? attributesMapping[baseAttribute].pwa : attributesMapping[baseAttribute].headless;
     }
     
     // Return original attribute if no custom mapping exists
@@ -564,6 +627,8 @@ module.exports = {
     getHeadlessPriceConversion: getHeadlessPriceConversion,
     getPWAHeadlessAccessToken: getPWAHeadlessAccessToken,
     rebuildBasket: rebuildBasket,
-    isPwaKitMappingEnabled: isPwaKitMappingEnabled,
-    getEswAttributeMapping: getEswAttributeMapping
+    pwaMappingValue: pwaMappingValue,
+    getEswAttributeMapping: getEswAttributeMapping,
+    getContentAssetIfOnline: getContentAssetIfOnline,
+    headlessSiteMappingValue: headlessSiteMappingValue
 };

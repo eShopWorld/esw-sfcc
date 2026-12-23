@@ -5,6 +5,7 @@ const collections = require('*/cartridge/scripts/util/collections');
 const HashMap = require('dw/util/HashMap');
 const Template = require('dw/util/Template');
 const eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
+const ocHelper = require('*/cartridge/scripts/helper/orderConfirmationHelper').getEswOcHelper();
 
 const base = module.superModule;
 
@@ -105,15 +106,25 @@ function getEswCartShippingCost(shippingCost) {
  */
 function getDiscountedAmount(lineItemContainer, type) {
     let result = null;
-    if ('eswShopperCurrencyDeliveryDiscountsInfo' in lineItemContainer.originalOrder.custom &&
-    !empty(lineItemContainer.originalOrder.custom.eswShopperCurrencyDeliveryDiscountsInfo)) {
-        let deliveryDiscounts = JSON.parse(lineItemContainer.originalOrder.custom.eswShopperCurrencyDeliveryDiscountsInfo);
+    let eswShopperCurrencyDeliveryDiscountsInfo = ocHelper.getDeliveryDiscountsInfo(ocHelper.getEswOrderAttribute(lineItemContainer.originalOrder, 'deliveryOption'), 'shopper');
+    if (!empty(eswShopperCurrencyDeliveryDiscountsInfo)) {
+        // Helper returns an Array/Object (not a JSON string). Use as-is.
+        let deliveryDiscounts = eswShopperCurrencyDeliveryDiscountsInfo;
+        if (Array.isArray(deliveryDiscounts)) {
+            deliveryDiscounts = deliveryDiscounts[0];
+        }
+
         try {
-            if (deliveryDiscounts && !empty(deliveryDiscounts.deliveryOptionPriceInfo) &&
-                !empty(deliveryDiscounts.deliveryOptionPriceInfo.discounts)) {
-                for (let i = 0; i <= deliveryDiscounts.deliveryOptionPriceInfo.discounts.length; i++) {
-                    if (!empty(deliveryDiscounts.deliveryOptionPriceInfo.discounts[i])) {
-                        let discounts = deliveryDiscounts.deliveryOptionPriceInfo.discounts[i];
+            // Helper's contract: deliveryOptionsPriceInfo (plural) contains discounts (nested array)
+            let priceInfo = deliveryDiscounts && deliveryDiscounts.deliveryOptionsPriceInfo;
+            if (priceInfo && !empty(priceInfo.discounts)) {
+                let discountsList = priceInfo.discounts;
+                for (let i = 0; i < discountsList.length; i++) {
+                    let discounts = discountsList[i];
+                    if (Array.isArray(discounts)) {
+                        discounts = discounts[0];
+                    }
+                    if (!empty(discounts)) {
                         if (type === 'discount' && !empty(discounts.discount) && !empty(discounts.discount.shopper)) {
                             result = Number(discounts.discount.shopper.substring(3));
                             break;
@@ -174,14 +185,23 @@ function totals(lineItemContainer) {
                 if (Object.hasOwnProperty.call(lineItemContainer, 'orderNo')) {
                     if (lineItemContainer.orderNo != null) {
                         orderHistoryFlag = true;
-                        eswShopperCurrencyCode = lineItemContainer.originalOrder.custom.eswShopperCurrencyCode;
+                        let currencyObj = ocHelper.getEswOrderAttribute(lineItemContainer.originalOrder, 'checkoutTotal');
+                        if (currencyObj && typeof currencyObj === 'object') {
+                            eswShopperCurrencyCode = currencyObj.shopper.currency;
+                        } else {
+                            currencyObj = ocHelper.getEswOrderAttribute(lineItemContainer.originalOrder, 'shopperCurrencyPaymentAmount');
+                            if (currencyObj) {
+                                eswShopperCurrencyCode = currencyObj.substring(0, 3);
+                            }
+                        }
                         eswTrackingNumber = ('eswPackageReference' in lineItemContainer.originalOrder.custom) ? lineItemContainer.originalOrder.custom.eswPackageReference : null;
                         eswTrackingURL = ('eswTrackingURL' in lineItemContainer.originalOrder.custom) ? lineItemContainer.originalOrder.custom.eswTrackingURL : null;
                         transaction = lineItemContainer.originalOrder.getPaymentTransaction();
+                        let eswCustomPaymentMethod = ocHelper.getEswOrderAttribute(lineItemContainer.originalOrder, 'paymentMethod')
                         if (!empty(transaction.custom.eswPaymentMethodCardBrand)) {
                             eswPaymentMethod = transaction.custom.eswPaymentMethodCardBrand;
-                        } else if (!empty(lineItemContainer.originalOrder.custom.eswPaymentMethod)) {
-                            eswPaymentMethod = lineItemContainer.originalOrder.custom.eswPaymentMethod;
+                        } else if (!empty(eswCustomPaymentMethod)) {
+                            eswPaymentMethod = eswCustomPaymentMethod;
                         }
                     }
                 }
@@ -196,7 +216,22 @@ function totals(lineItemContainer) {
                 } else if (eswHelper.isOrderDetailEnabled()) {
                     this.subTotal = (eswShopperCurrencyCode != null) ? getCalculatedSubTotal(lineItemContainer, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.getAdjustedMerchandizeTotalPrice(false).decimalValue, lineItemContainer.getCurrencyCode());
                     let shippingCost = getDiscountedAmount(lineItemContainer, 'beforeDiscount');
-                    this.totalShippingCost = (eswShopperCurrencyCode != null) ? getOrderTotals(!empty(shippingCost) ? shippingCost : lineItemContainer.originalOrder.custom.eswShopperCurrencyDeliveryPriceInfo, eswShopperCurrencyCode) : eswHelper.getShippingLevelDiscountTotal(lineItemContainer, false);
+                    let deliveryOptionobj = ocHelper.getEswOrderAttribute(lineItemContainer.originalOrder, 'deliveryOption'),
+                        deliveryOption;
+                    if (!empty(deliveryOptionobj) && !empty(deliveryOptionobj.deliveryOptionPriceInfo)) {
+                        let priceInfo = deliveryOptionobj.deliveryOptionPriceInfo.price;
+                        if (!empty(priceInfo) && !empty(priceInfo.shopper) && !empty(priceInfo.shopper.amount)) {
+                            deliveryOption = Number(priceInfo.shopper.amount);
+                        }
+                    } else if (!empty(deliveryOptionobj) && 'shopperCurrencyDeliveryPriceInfo' in deliveryOptionobj) {
+                        deliveryOption = Number(deliveryOptionobj.shopperCurrencyDeliveryPriceInfo.price.substring(3));
+                    } else {
+                        deliveryOptionobj = ocHelper.getEswOrderAttribute(lineItemContainer.originalOrder, 'charges', '', true);
+                        deliveryOption = !empty(deliveryOptionobj) ? Number(deliveryOptionobj.shopperCurrencyDelivery.substring(3)) +
+                            Number(deliveryOptionobj.shopperCurrencyDeliveryDuty.substring(3)) +
+                            Number(deliveryOptionobj.shopperCurrencyDeliveryTaxes.substring(3)) : 0;
+                    }
+                    this.totalShippingCost = (eswShopperCurrencyCode != null) ? getOrderTotals(!empty(shippingCost) ? shippingCost : deliveryOption, eswShopperCurrencyCode) : eswHelper.getShippingLevelDiscountTotal(lineItemContainer, false);
                 }
                 if (this.totalShippingCost === '-') {
                     this.totalTax = '-';
@@ -206,10 +241,26 @@ function totals(lineItemContainer) {
                         this.grandTotal = (isESWSupportedCountry) ? eswHelper.getOrderTotalWithShippingCost(getEswCartShippingCost(lineItemContainer.shippingTotalPrice)) : getTotals(lineItemContainer.totalGrossPrice);
                         this.totalTax = (isESWSupportedCountry && lineItemContainer.totalTax.available) ? formatMoney(new dw.value.Money(lineItemContainer.totalTax.decimalValue, request.getHttpCookies()['esw.currency'].value)) : getTotals(lineItemContainer.totalTax);
                     } else if (eswHelper.isOrderDetailEnabled()) {
-                        this.grandTotal = (eswShopperCurrencyCode != null) ? getOrderTotals(lineItemContainer.originalOrder.custom.eswShopperCurrencyPaymentAmount, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.totalGrossPrice.decimalValue, lineItemContainer.getCurrencyCode());
+                        let eswShopperCurrencyPaymentAmount = ocHelper.getEswOrderAttribute(lineItemContainer.originalOrder ,'shopperCurrencyPaymentAmount');
+                        if (empty(eswShopperCurrencyPaymentAmount)) {
+                            let checkoutTotal = ocHelper.getEswOrderAttribute(lineItemContainer.originalOrder ,'checkoutTotal');
+                            if (!empty(checkoutTotal)) {
+                                eswShopperCurrencyPaymentAmount = Number(checkoutTotal.shopper.amount);
+                            }
+                        } else {
+                            eswShopperCurrencyPaymentAmount = Number(String(eswShopperCurrencyPaymentAmount).replace(/^[A-Z]{3}/, ''));
+                        }
+                        this.grandTotal = (eswShopperCurrencyCode != null) ? getOrderTotals(eswShopperCurrencyPaymentAmount, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.totalGrossPrice.decimalValue, lineItemContainer.getCurrencyCode());
                         let eswTotalTax = 0;
-                        if (!empty(lineItemContainer.totalTax.decimalValue) || !empty(lineItemContainer.originalOrder.custom.eswShopperCurrencyTaxes)) {
-                            eswTotalTax = (!empty(lineItemContainer.originalOrder.custom.eswShopperCurrencyTaxes)) ? lineItemContainer.originalOrder.custom.eswShopperCurrencyTaxes : lineItemContainer.totalTax.decimalValue;
+                        let eswShopperCurrencyTaxesObj = ocHelper.getEswOrderAttribute(lineItemContainer.originalOrder ,'charges'),
+                            eswShopperCurrencyTaxes;
+                        if (!empty(eswShopperCurrencyTaxesObj) && 'taxes' in eswShopperCurrencyTaxesObj) {
+                            eswShopperCurrencyTaxes = Number(eswShopperCurrencyTaxesObj.taxes.shopper.amount);
+                        } else if (!empty(eswShopperCurrencyTaxesObj) && 'shopperCurrencyTaxes' in eswShopperCurrencyTaxesObj) {
+                            eswShopperCurrencyTaxes = Number(eswShopperCurrencyTaxesObj.shopperCurrencyTaxes.substring(3));
+                        }
+                        if (!empty(lineItemContainer.totalTax.decimalValue) || !empty(eswShopperCurrencyTaxes)) {
+                            eswTotalTax = (!empty(eswShopperCurrencyTaxes)) ? eswShopperCurrencyTaxes : lineItemContainer.totalTax.decimalValue;
                         }
                         this.totalTax = (eswShopperCurrencyCode != null) ? getOrderTotals(eswTotalTax, eswShopperCurrencyCode) : getOrderTotals(lineItemContainer.totalTax.decimalValue, lineItemContainer.getCurrencyCode());
                     }

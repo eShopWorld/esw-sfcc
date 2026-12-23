@@ -2,24 +2,91 @@ const Logger = require('dw/system/Logger');
 const CustomObjectMgr = require('dw/object/CustomObjectMgr');
 let eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
 /**
+ * Returns the currency from a PA country entry.
+ * @param {Object} countryData - PA country entry
+ * @param {boolean} isV4 - whether PA v4 is enabled
+ * @return {string|null} currency ISO code
+ */
+function getPaCountryCurrency(countryData, isV4) {
+    if (isV4) {
+        const display = countryData.currencyDisplay;
+        return display ? display.currencyIso : null;
+    }
+    const roundingModels = countryData.roundingModels;
+    return roundingModels && roundingModels.length && roundingModels[0] ? roundingModels[0].currencyIso : null;
+}
+/**
+ * Indexes the first PA currency for each country.
+ * @param {*} paJson - stored PA JSON custom attribute
+ * @param {boolean} isV4 - whether PA v4 is enabled
+ * @return {Object} currencies indexed by country ISO code
+ */
+function buildCurrencyByCountry(paJson, isV4) {
+    const currencyByCountry = {};
+    if (empty(paJson)) {
+        return currencyByCountry;
+    }
+    const paData = JSON.parse(paJson);
+    if (!isV4 && !paData) {
+        return currencyByCountry;
+    }
+    for (let countryIndex = 0; countryIndex < paData.length; countryIndex++) {
+        let countryData = paData[countryIndex];
+        let countryIso = countryData.deliveryCountryIso;
+        if (!Object.prototype.hasOwnProperty.call(currencyByCountry, countryIso)) {
+            currencyByCountry[countryIso] = getPaCountryCurrency(countryData, isV4);
+        }
+    }
+    return currencyByCountry;
+}
+/**
  * Returns Country Data
  * @param {string} country - country for data
  * @return {Object} data object
  */
 function getCountryData(country) {
-    let dataObj = {};
-    let allCountries = require('*/cartridge/scripts/util/countries');
+    const allCountries = require('*/cartridge/scripts/util/countries');
+    const Constants = require('*/cartridge/scripts/util/Constants');
+    let countryName;
+    let staticCurrency;
     for (let i = 0; i < allCountries.length; i++) {
         if (allCountries[i].countryCode === country) {
-            dataObj = {
-                countryCode: country,
-                countryName: allCountries[i].name,
-                defaultCurrency: allCountries[i].defaultCurrency
-            };
-            return dataObj;
+            countryName = allCountries[i].name;
+            staticCurrency = allCountries[i].defaultCurrency;
+            break;
         }
     }
-    return dataObj;
+    if (countryName === undefined) {
+        return {};
+    }
+
+    if (getCountryData.paVersion === undefined) {
+        getCountryData.paVersion = eswHelper.getPaVersion();
+    }
+    const isV4 = getCountryData.paVersion === Constants.PA_V4;
+    const paObject = CustomObjectMgr.getCustomObject('ESW_PA_DATA', 'ESW_PA_DATA');
+    const paJson = paObject ? (isV4 ? paObject.custom.countryAdjustmentJson : paObject.custom.eswRoundingJson) : null;
+    const cacheKey = getCountryData.paVersion + '|' + paJson;
+
+    // PA JSON is indexed once and reused until the stored JSON changes
+    if (!getCountryData.currencyByCountry || getCountryData.cachedJson !== cacheKey) {
+        getCountryData.currencyByCountry = buildCurrencyByCountry(paJson, isV4);
+        getCountryData.cachedJson = cacheKey;
+    }
+
+    let defaultCurrency = getCountryData.currencyByCountry[country];
+    if (empty(defaultCurrency)) {
+        Logger.warn('ESW Settings Job: No PA currency found for country {0}; using static country currency', country);
+        defaultCurrency = staticCurrency;
+    }
+    if (empty(defaultCurrency)) {
+        throw new Error('Missing PA and static currency for country ' + country);
+    }
+    return {
+        countryCode: country,
+        countryName: countryName,
+        defaultCurrency: defaultCurrency
+    };
 }
 /**
  * Returns Country Data

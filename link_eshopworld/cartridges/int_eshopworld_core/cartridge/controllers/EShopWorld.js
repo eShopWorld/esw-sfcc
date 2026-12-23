@@ -111,9 +111,9 @@ server.post('Notify', function (req, res, next) {
                         for (let lineItem in order.productLineItems) {
                             cartItem = getCartItem(ocLineItemObject, order, lineItem);
                             if ('lineItems' in obj) { // OC response v3.0
-                                ocHelper.updateEswOrderItemAttributesV3(obj, order.productLineItems[lineItem], cartItem);
+                                ocHelper.updateEswOrderItemAttributesV3(obj, order.productLineItems[lineItem], cartItem, order);
                             } else { // OC response v2.0
-                                ocHelper.updateEswOrderItemAttributesV2(obj, order.productLineItems[lineItem], cartItem);
+                                ocHelper.updateEswOrderItemAttributesV2(obj, order.productLineItems[lineItem], cartItem, order);
                             }
                         }
                         if ('lineItems' in obj) { // OC response v3.0
@@ -177,7 +177,7 @@ server.post('ProcessWebHooks', function (req, res, next) {
  * Process web hook for ESW return portal
  */
 server.post('ProcessExternalOrder', function (req, res, next) {
-    if (eswHelper.getBasicAuthEnabled() && !request.httpHeaders.authorization.equals('Basic ' + eswHelper.encodeBasicAuth())) {
+    if (!eswHelper.isValidEswAuthorization()) {
         response.setStatus(401);
         logger.error('ESW Order export Error: Basic Authentication Token did not match');
         res.json({
@@ -201,7 +201,7 @@ server.post('ProcessExternalOrder', function (req, res, next) {
  */
 server.get('GetIntegtrationMonitoring', function (req, res, next) {
     let jsonResponse = { success: false, message: 'An error occured while executing jo via OCAPI' };
-    if (eswHelper.getBasicAuthEnabled() && !request.httpHeaders.authorization.equals('Basic ' + eswHelper.encodeBasicAuth())) {
+    if (!eswHelper.isValidEswAuthorization()) {
         response.setStatus(401);
         logger.error('ESW GetIntegtrationMonitoring Error: Basic Authentication Token did not match');
         jsonResponse = { success: false, message: 'Auth token does not match' };

@@ -99,12 +99,12 @@ const eswEmbCheckoutHelper = {
     updateEmbeddedCheckoutOrderAttributes: function (order, obj) {
         let logger = require('dw/system/Logger');
         try {
-            let fxRate = eswHelper.getESWCurrencyFXRate(('checkoutTotal' in obj ? obj.checkoutTotal.shopper.currency: order.custom.eswShopperCurrencyCode), obj.deliveryCountryIso);
+            let fxRate = eswHelper.getESWCurrencyFXRate(('checkoutTotal' in obj ? obj.checkoutTotal.shopper.currency: ocHelper.getEswOrderAttribute(order, 'eswShopperCurrencyCode', '', true)), obj.deliveryCountryIso);
             if (eswHelper.isEswEnabledEmbeddedCheckout()) {
                 this.setCustomerOrderCustomObject(obj.retailerCartId, order);
                 order.custom.eswBasketUuid = obj.retailerCartId;
                 order.custom.eswShopperIpAddress = this.getShopperIpAddressValue(obj);
-                order.custom.eswShopperCurrencyTotalOrderDiscount = eswHelper.getOrderDiscount(order, { currencyCode: ('checkoutTotal' in obj ? obj.checkoutTotal.shopper.currency: order.custom.eswShopperCurrencyCode) }).value;
+                order.custom.eswShopperCurrencyTotalOrderDiscount = eswHelper.getOrderDiscount(order, { currencyCode: ('checkoutTotal' in obj ? obj.checkoutTotal.shopper.currency: ocHelper.getEswOrderAttribute(order, 'eswShopperCurrencyCode', '', true)) }).value;
                 order.custom.eswFxrate = !empty(fxRate) && fxRate.length > 0 ? fxRate[0].rate : '';
                 order.removeRemoteHost();
             }
@@ -157,10 +157,10 @@ const eswEmbCheckoutHelper = {
                         cartItem = this.getCartItem(ocLineItemObject, order, lineItem);
                         if ('lineItems' in obj) {
                             // OC response v3.0
-                            ocHelper.updateEswOrderItemAttributesV3(obj, order.productLineItems[lineItem], cartItem);
+                            ocHelper.updateEswOrderItemAttributesV3(obj, order.productLineItems[lineItem], cartItem, order);
                         } else {
                             // OC response v2.0
-                            ocHelper.updateEswOrderItemAttributesV2(obj, order.productLineItems[lineItem], cartItem);
+                            ocHelper.updateEswOrderItemAttributesV2(obj, order.productLineItems[lineItem], cartItem, order);
                         }
                     }
                     if ('lineItems' in obj) {

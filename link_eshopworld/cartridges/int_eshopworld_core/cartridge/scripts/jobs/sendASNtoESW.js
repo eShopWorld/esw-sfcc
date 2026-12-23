@@ -6,6 +6,7 @@ const OrderMgr = require('dw/order/OrderMgr');
 const Transaction = require('dw/system/Transaction');
 const Site = require('dw/system/Site').getCurrent();
 const Status = require('dw/system/Status');
+const ocHelper = require('*/cartridge/scripts/helper/orderConfirmationHelper').getEswOcHelper();
 
 const asnUtils = {
     /**
@@ -65,9 +66,39 @@ const asnUtils = {
      * @returns {Object} - The request object piece representing the shipping cost
      */
     getShippingInfo: function (order) {
+        // The payload lookup is a recursive first-match, so mixed/multi-origin payloads without a
+        // root deliveryOption object can yield a line item's string value (e.g. "POST") or null.
+        let deliveryOptionobj = ocHelper.getEswOrderAttribute(order, 'deliveryOption'),
+            isDeliveryOptionObj = !empty(deliveryOptionobj) && typeof deliveryOptionobj === 'object',
+            deliveryOption;
+        if (isDeliveryOptionObj && !empty(deliveryOptionobj.deliveryOptionPriceInfo)) {
+            let priceInfo = deliveryOptionobj.deliveryOptionPriceInfo.price;
+            if (!empty(priceInfo) && !empty(priceInfo.shopper) && !empty(priceInfo.shopper.amount)) {
+                deliveryOption = Number(priceInfo.shopper.amount);
+            }
+        } else if (isDeliveryOptionObj && !empty(deliveryOptionobj.shopperCurrencyDeliveryPriceInfo)) {
+            deliveryOption = Number(deliveryOptionobj.shopperCurrencyDeliveryPriceInfo.price.substring(3));
+        } else {
+            let charges = ocHelper.getEswOrderAttribute(order, 'charges', '', true);
+            let legacyAmount = function (value) {
+                return Number((value || '').substring(3));
+            };
+            if (!empty(charges) && typeof charges === 'object' && typeof charges.shopperCurrencyDelivery === 'string') {
+                deliveryOption = legacyAmount(charges.shopperCurrencyDelivery) +
+                    legacyAmount(charges.shopperCurrencyDeliveryDuty) +
+                    legacyAmount(charges.shopperCurrencyDeliveryTaxes);
+            } else if (!empty(order.custom.eswShopperCurrencyDeliveryPriceInfo)) {
+                deliveryOption = Number(order.custom.eswShopperCurrencyDeliveryPriceInfo);
+            } else {
+                // Values stored on the order by the order confirmation (V2 and V3)
+                deliveryOption = Number(order.custom.eswShopperCurrencyDelivery || 0) +
+                    Number(order.custom.eswShopperCurrencyDeliveryDuty || 0) +
+                    Number(order.custom.eswShopperCurrencyDeliveryTaxes || 0);
+            }
+        }
         return {
-            amount: Number(order.custom.eswShopperCurrencyDeliveryPriceInfo),
-            currency: order.custom.eswShopperCurrencyCode
+            amount: Number(deliveryOption),
+            currency: ocHelper.getEswOrderAttribute(order, 'eswShopperCurrencyCode', '', true)
         };
     },
     /**
@@ -75,15 +106,24 @@ const asnUtils = {
      *
      * @param {Object} shipment - The order shipment to transmit data for
      * @param {Object} orderShopperCurrency - The order shopper currency
-     * @param {number} lineItemCtnr - The line item counter
+     * @param {Object} order - The order
      * @returns {Object} - The request object piece representing the product line items
      */
-    getPackageItems: function (shipment, orderShopperCurrency, lineItemCtnr) {
+    getPackageItems: function (shipment, orderShopperCurrency, lineItemCtnr, order) {
         let packageItems = [];
         let productLineItems = shipment.productLineItems.iterator();
 
         while (productLineItems.hasNext()) {
+            let lineItemAmount = 0;
             let productLineItem = productLineItems.next();
+            let hSCode = ocHelper.getEswOrderAttribute(order, 'hsCode', productLineItem.productID);
+            let priceObj = ocHelper.getEswOrderAttribute(order, 'price', productLineItem.productID);
+            if (empty(priceObj)) {
+                priceObj = ocHelper.getEswOrderAttribute(order, 'shopperCurrencyProductPriceInfo', productLineItem.productID);
+                lineItemAmount = !empty(priceObj) && !empty('price' in priceObj) ? Number(priceObj.price.substring(3)): 0;
+            } else {
+                lineItemAmount = !empty(priceObj) && !empty('shopper' in priceObj) ? Number(priceObj.shopper.amount): 0;
+            }
 
             if (productLineItem.product && productLineItem.custom.eswIsDigitalProduct) {
                 continue;
@@ -95,10 +135,10 @@ const asnUtils = {
                 productDescription: productLineItem.productName,
                 weight: this.getWeightInfo(productLineItem),
                 unitPrice: {
-                    amount: productLineItem.custom.eswShopperCurrencyItemPriceInfo,
-                    currency: orderShopperCurrency
+                    amount: lineItemAmount,
+                    currency: ocHelper.getEswOrderAttribute(order, 'eswShopperCurrencyCode', '', true)
                 },
-                hSCode: productLineItem.custom.eswHSCode,
+                hSCode: hSCode,
                 fta: false,
                 dangerousGoods: false,
                 productCustomsDescription: '',
@@ -121,7 +161,7 @@ const asnUtils = {
      * @returns {Object} The request object to send to Esw Package API
      */
     prepareAdvancedShippingNotification: function (order, shipment, lineItemCtnr) {
-        let packageItemsResult = this.getPackageItems(shipment, order.custom.eswShopperCurrencyCode, lineItemCtnr);
+        let packageItemsResult = this.getPackageItems(shipment, ocHelper.getEswOrderAttribute(order, 'eswShopperCurrencyCode', '', true), lineItemCtnr, order);
         let requestObj = {
             brandCode: Site.getCustomPreferenceValue('eswRetailerBrandCode'),
             orderReference: order.orderNo,
@@ -132,7 +172,7 @@ const asnUtils = {
             packageItems: packageItemsResult.packageItems,
             weight: this.getWeightInfo(order),
             dimensions: this.getDimensionInfo(order),
-            serviceLevel: order.custom.eswDeliveryOption,
+            serviceLevel: ocHelper.getEswOrderAttribute(order, 'eswDeliveryOption', '', true),
             orderType: 'CHECKOUT',
             shippingStatus: 'Shipped',
             isBackOrder: false,
@@ -177,7 +217,7 @@ const asnUtils = {
             if (oAuthResult.status === 'ERROR' || empty(oAuthResult.object)) {
                 Logger.error('ESW Service Error: {0}', oAuthResult.errorMessage);
                 eswHelper.eswInfoLogger('Error', '', 'ESW Service Error', oAuthResult.errorMessage);
-                return new Status(Status.ERROR);
+                return this.getErrorResult(oAuthResult.errorMessage, lineItemCtnr);
             }
 
             let shipmentParameter = !empty(shipment) ? shipment : order.defaultShipment;
@@ -192,8 +232,24 @@ const asnUtils = {
         } catch (e) {
             eswHelper.eswInfoLogger('sendASNForPackage Error', e, e.message, e.stack);
             Logger.error('ASN service call error: {0}', e.message);
-            return new Status(Status.ERROR);
+            return this.getErrorResult(e.message, lineItemCtnr);
         }
+    },
+    /**
+     * Builds a plain error result. A dw.system.Status must not be returned here because
+     * callers read properties such as `response`, which throw on Java host objects.
+     *
+     * @param {string} errorMessage - The error message
+     * @param {number} lineItemCtnr - The line item counter
+     * @returns {Object} The error result
+     */
+    getErrorResult: function (errorMessage, lineItemCtnr) {
+        return {
+            status: Status.ERROR,
+            errorMessage: errorMessage,
+            response: null,
+            lineItemCtnr: lineItemCtnr
+        };
     }
 };
 
@@ -223,11 +279,22 @@ function isAsnExportEnabledForCountry(order) {
  * @return {boolean} - returns execute result
  */
 function execute() {
-    let orders = OrderMgr.searchOrders(
-        'shippingStatus = {0} AND (custom.eswShopperCurrencyCode != null) AND (custom.eswReceivedASN = null OR custom.eswReceivedASN = false) AND (custom.eswCreateOutboundShipment = null OR custom.eswCreateOutboundShipment = false)',
-        'creationDate desc',
-        dw.order.Order.SHIPPING_STATUS_SHIPPED
-    );
+    let orders;
+    try {
+        orders = OrderMgr.searchOrders(
+            'shippingStatus = {0} AND (custom.eswOrderConfirmationPayload != null) AND (custom.eswReceivedASN = null OR custom.eswReceivedASN = false) AND (custom.eswCreateOutboundShipment = null OR custom.eswCreateOutboundShipment = false)',
+            'creationDate desc',
+            dw.order.Order.SHIPPING_STATUS_SHIPPED
+        );
+    } catch (error) {
+        orders = OrderMgr.searchOrders(
+            'shippingStatus = {0} AND (custom.eswShopperCurrencyCode != null) AND (custom.eswReceivedASN = null OR custom.eswReceivedASN = false) AND (custom.eswCreateOutboundShipment = null OR custom.eswCreateOutboundShipment = false)',
+            'creationDate desc',
+            dw.order.Order.SHIPPING_STATUS_SHIPPED
+        );
+    }
+
+
     let eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
     let order;
     let result;
@@ -273,7 +340,7 @@ function execute() {
                     }
                 } else if (isAsnExportEnabledOnCountry) {
                     result = asnUtils.sendASNForPackage(order, null, lineItemCtnr);
-                    if (result && !empty(result) && result.response.status === 'OK') {
+                    if (result && !empty(result) && result.response && result.response.status === 'OK') {
                         let responseObj = JSON.parse(result.response.object);
                         if (responseObj.outcome && !empty(responseObj.outcome) && responseObj.outcome.toLowerCase() === 'packagecreated') {
                             Transaction.begin();

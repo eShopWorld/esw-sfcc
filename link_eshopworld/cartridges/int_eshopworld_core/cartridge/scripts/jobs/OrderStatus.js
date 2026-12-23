@@ -32,11 +32,12 @@ const ocUtils = {
      * @returns {Object} The request object to send to Esw Package API
      */
     prepareOrderCancellationRequest: function (order, args) {
+        let ocHelper = require('*/cartridge/scripts/helper/orderConfirmationHelper').getEswOcHelper();
         let requestObj = {
             activityStatus: args.action,
             reasonCode: (order.cancelDescription !== null) ? order.cancelDescription : 'ShopperCancel',
             settlementReference: order.orderNo,
-            transactionReference: order.custom.eswOrderNo,
+            transactionReference: ocHelper.getEswOrderAttribute(order ,'eShopWorldOrderNumber'),
             transactionDateTime: new Date(),
             actionedBy: args.actionBy,
             actionedByUser: args.actionByUserEmail
@@ -99,13 +100,24 @@ const ocUtils = {
  * @return {boolean} - returns execute result
  */
 function execute(args) {
-    let eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
+    let eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper,
+        orders;
     Logger.warn('DEPRECATED: SFCC to ESW order cancellation processing is deprecated. Please use the ESW to SFCC API instead.');
-    let orders = OrderMgr.searchOrders(
-        'status = {0} AND (custom.eswShopperCurrencyCode != null) AND (custom.eswOrderCancellationReference = null) AND (custom.eswOrderCancellationRetryCount = null OR custom.eswOrderCancellationRetryCount < 3)',
+   try {
+        orders = OrderMgr.searchOrders(
+        'status = {0} AND (custom.eswOrderConfirmationPayload != null) AND (custom.eswOrderCancellationReference !=null) AND (custom.eswOrderCancellationRetryCount = null OR custom.eswOrderCancellationRetryCount < 3)',
         'creationDate desc',
         Order.ORDER_STATUS_CANCELLED
     );
+    }
+    catch (error) {
+        orders = OrderMgr.searchOrders(
+        'status = {0} AND (custom.eswOrderConfirmationPayload != null) AND (custom.eswShopperCurrencyCode != null) AND (custom.eswOrderCancellationRetryCount = null OR custom.eswOrderCancellationRetryCount < 3)',
+        'creationDate desc',
+        Order.ORDER_STATUS_CANCELLED
+    );
+}
+
     try {
         let order,
             retryCount = 1;

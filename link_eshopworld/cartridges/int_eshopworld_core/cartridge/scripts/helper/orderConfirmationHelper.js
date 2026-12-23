@@ -25,7 +25,7 @@ const getEswOcHelper = {
     checkAndSetOrderCustomAttribute: function (order, attributeName, attributeValue) {
         // Check if the custom attribute exists
         try {
-            order.custom[attributeName] = attributeValue;
+                order.custom[attributeName] = attributeValue;
         } catch (error) {
             eswHelper.eswInfoLogger('error on adding custom attribute on order' + error + attributeName, attributeName, error.message, error.stack);
         }
@@ -160,15 +160,18 @@ const getEswOcHelper = {
     * @param {Object} order - SFCC order object
     */
     updateEswOrderAttributesV3: function (obj, order) {
+        this.checkAndSetOrderCustomAttribute(order, 'eswOrderConfirmationPayload', JSON.stringify(obj));
+        let delivery = this.getEswOrderAttribute(order, 'delivery', '', true);
+        let taxes = this.getEswOrderAttribute(order, 'taxes', '', true);
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDeliveryTaxes', Number(obj.charges.deliveryTaxes.shopper.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyDeliveryTaxes', Number(obj.charges.deliveryTaxes.retailer.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDeliveryDuty', Number(obj.charges.deliveryDuty.shopper.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyDeliveryDuty', Number(obj.charges.deliveryDuty.retailer.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDuty', Number(obj.charges.duty.shopper.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyDuty', Number(obj.charges.duty.retailer.amount));
-        this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDelivery', Number(obj.charges.delivery.shopper.amount));
+        this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDelivery', Number(delivery.shopper.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyDelivery', Number(obj.charges.delivery.retailer.amount));
-        this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyTaxes', Number(obj.charges.taxes.shopper.amount));
+        this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyTaxes', Number(taxes.shopper.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyTaxes', Number(obj.charges.taxes.retailer.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyOtherTaxes', Number(obj.charges.otherTaxes.shopper.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyOtherTaxes', Number(obj.charges.otherTaxes.retailer.amount));
@@ -178,25 +181,24 @@ const getEswOcHelper = {
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyUplift', Number(obj.charges.uplift.retailer.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyCode', obj.checkoutTotal.retailer.currency);
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyCode', obj.checkoutTotal.shopper.currency);
-        this.checkAndSetOrderCustomAttribute(order, 'eswOrderNo', obj.eShopWorldOrderNumber);
+        this.checkAndSetOrderCustomAttribute(order, 'eswOrderNo', this.getEswOrderAttribute(order ,'eShopWorldOrderNumber'));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyTotal', Number(obj.charges.total.shopper.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyTotal', Number(obj.charges.total.retailer.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyPaymentAmount', Number(obj.checkoutTotal.shopper.amount));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyPaymentAmount', Number(obj.checkoutTotal.retailer.amount));
-        this.checkAndSetOrderCustomAttribute(order, 'eswEmailMarketingOptIn', obj.shopperCheckoutExperience.emailMarketingOptIn);
-        this.checkAndSetOrderCustomAttribute(order, 'eswDeliveryOption', obj.deliveryOption.deliveryOption);
-        this.checkAndSetOrderCustomAttribute(order, 'eswSMSMarketingOptIn', obj.shopperCheckoutExperience.smsMarketingOptIn || false);
-        this.checkAndSetOrderCustomAttribute(order, 'eswPostMarketingOptIn', !empty(obj.shopperCheckoutExperience.postMarketingOptIn) ? obj.shopperCheckoutExperience.postMarketingOptIn : false);
-        this.checkAndSetOrderCustomAttribute(order, 'eswPhoneMarketingOptIn', !empty(obj.shopperCheckoutExperience.phoneMarketingOptIn) ? obj.shopperCheckoutExperience.phoneMarketingOptIn : false);
+        this.checkAndSetOrderCustomAttribute(order, 'eswEmailMarketingOptIn', this.getEswOrderAttribute(order ,'emailMarketingOptIn'));
+        this.checkAndSetOrderCustomAttribute(order, 'eswSMSMarketingOptIn', this.getEswOrderAttribute(order ,'smsMarketingOptIn') || false);
+        this.checkAndSetOrderCustomAttribute(order, 'eswPostMarketingOptIn', this.getEswOrderAttribute(order ,'postMarketingOptIn') || false);
+        this.checkAndSetOrderCustomAttribute(order, 'eswPhoneMarketingOptIn', this.getEswOrderAttribute(order ,'phoneMarketingOptIn') || false);
 
         let shoppercurrencyAmount = Number(obj.checkoutTotal.shopper.amount);
         let retailercurrencyAmount = Number(obj.checkoutTotal.retailer.amount);
 
         this.checkAndSetOrderCustomAttribute(order, 'eswFxrateOc', (shoppercurrencyAmount / retailercurrencyAmount).toFixed(Constants.DECIMAL_LENGTH));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyTotalOrderDiscount', order.custom.eswShopperCurrencyTotalOrderDiscount / (shoppercurrencyAmount / retailercurrencyAmount));
-        let deliveryOption = obj.deliveryOption;
-        let priceInfo = !empty(deliveryOption) && !empty(deliveryOption.deliveryOptionPriceInfo)
-            ? deliveryOption.deliveryOptionPriceInfo.price
+        let deliveryOptionPriceInfo = this.getEswOrderAttribute(order, 'deliveryOptionPriceInfo');
+        let priceInfo = !empty(deliveryOptionPriceInfo) && !empty(deliveryOptionPriceInfo.price)
+            ? deliveryOptionPriceInfo.price
             : null;
 
         if (!empty(priceInfo) && !empty(priceInfo.shopper) && !empty(priceInfo.shopper.amount)) {
@@ -209,9 +211,10 @@ const getEswOcHelper = {
 
         this.checkAndSetOrderCustomAttribute(order, 'eswPaymentMethod', (obj.paymentDetails && obj.paymentDetails.method) ? obj.paymentDetails.method : null);
         this.checkAndSetOrderCustomAttribute(order, 'eswFraudHold', (obj.fraudHold && obj.fraudHold) ? obj.fraudHold : null);
-
-        let eswRetailerCurrencyDeliveryDiscountsInfo = this.getDeliveryDiscountsInfo(obj.deliveryOption, 'retailer');
-        let eswShopperCurrencyDeliveryDiscountsInfo = this.getDeliveryDiscountsInfo(obj.deliveryOption, 'shopper');
+        let deliveryOption = this.getEswOrderAttribute(order, 'deliveryOption');
+        this.checkAndSetOrderCustomAttribute(order, 'eswDeliveryOption', deliveryOption.deliveryOption);
+        let eswRetailerCurrencyDeliveryDiscountsInfo = this.getDeliveryDiscountsInfo(deliveryOption, 'retailer');
+        let eswShopperCurrencyDeliveryDiscountsInfo = this.getDeliveryDiscountsInfo(deliveryOption, 'shopper');
         let orderCashOnDeliveryObj = (!empty(obj.charges) && !empty(obj.charges.cashOnDelivery)) ? obj.charges.cashOnDelivery : '';
         if (!empty(orderCashOnDeliveryObj)) {
             this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCashOnDeliveryFee', Number(orderCashOnDeliveryObj.retailer.amount));
@@ -264,16 +267,20 @@ const getEswOcHelper = {
                 this.checkAndSetOrderCustomAttribute(existedCustomer.profile, 'eswPostMarketingOptIn', obj.shopperCheckoutExperience.postMarketingOptIn);
             }
         }
+        // for testing adding attribute search call here
+        this.getEswOrderAttribute(order, 'eswShopperCurrencyPaymentAmount');
     },
     /**
     * Update ESW Order Item level custom attibutes for OC V3
     * @param {Object} obj - ESW OC response object
     * @param {Object} lineItem - SFCC Product Line Item object
     * @param {Object} cartItem - Found cart object from OC response
+    * @param {Object} order - order container
     * @returns {Object} orderDiscountsObj - Order level Discounts
     */
-    updateEswOrderItemAttributesV3: function (obj, lineItem, cartItem) {
+    updateEswOrderItemAttributesV3: function (obj, lineItem, cartItem, order) {
         let discounts = cartItem[0].product.productUnitPriceInfo.discounts;
+        let priceObj = this.getEswOrderAttribute(order, 'price', cartItem[0].product.productCode);
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemPriceInfoBeforeDiscount', (discounts.length > 0) ? Number(discounts[0].beforeDiscount.shopper.amount) : Number(cartItem[0].product.productUnitPriceInfo.price.shopper.amount));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemPriceInfoBeforeDiscount', (discounts.length > 0) ? Number(discounts[0].beforeDiscount.retailer.amount) : Number(cartItem[0].product.productUnitPriceInfo.price.retailer.amount));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemAdministration', Number(cartItem[0].charges.administration.retailer.amount));
@@ -281,13 +288,13 @@ const getEswOcHelper = {
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemDuty', Number(cartItem[0].charges.duty.retailer.amount));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemDuty', Number(cartItem[0].charges.duty.shopper.amount));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemDuty', Number(cartItem[0].charges.duty.shopper.amount));
-        this.checkAndSetOrderCustomAttribute(lineItem, 'eswHSCode', cartItem[0].product.hsCode);
+        this.checkAndSetOrderCustomAttribute(lineItem, 'eswHSCode', this.getEswOrderAttribute(order, 'hsCode', cartItem[0].product.productCode));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemOtherTaxes', Number(cartItem[0].charges.otherTaxes.retailer.amount));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemOtherTaxes', Number(cartItem[0].charges.otherTaxes.shopper.amount));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemSubTotal', Number(cartItem[0].charges.subTotal.retailer.amount));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemPriceInfo', Number(cartItem[0].product.productUnitPriceInfo.price.retailer.amount));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemSubTotal', Number(cartItem[0].charges.subTotal.shopper.amount));
-        this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemPriceInfo', Number(cartItem[0].product.productUnitPriceInfo.price.shopper.amount));
+        this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemPriceInfo', !empty(priceObj) && !empty('shopper' in priceObj) ? Number(priceObj.shopper.amount): 0);
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemDelivery', Number(cartItem[0].charges.delivery.retailer.amount));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemDelivery', Number(cartItem[0].charges.delivery.shopper.amount));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemDeliveryDuty', Number(cartItem[0].charges.deliveryDuty.retailer.amount));
@@ -359,8 +366,12 @@ const getEswOcHelper = {
                 order.shipments[0].shippingAddress.countryCode = contactDetails[detail].country;
                 order.shipments[0].shippingAddress.postalCode = contactDetails[detail].postalCode;
                 order.shipments[0].shippingAddress.phone = contactDetails[detail].telephone;
-                order.shipments[0].shippingAddress.custom.nativeFirstName = !empty(contactDetails[detail].nativeFirstName) ? contactDetails[detail].nativeFirstName : '';
-                order.shipments[0].shippingAddress.custom.nativeLastName = !empty(contactDetails[detail].nativeLastName) ? contactDetails[detail].nativeLastName : '';
+                if ('nativeFirstName' in order.shipments[0].shippingAddress.custom) {
+                    order.shipments[0].shippingAddress.custom.nativeFirstName = !empty(contactDetails[detail].nativeFirstName) ? contactDetails[detail].nativeFirstName : '';
+                }
+                if ('nativeLastName' in order.shipments[0].shippingAddress.custom) {
+                    order.shipments[0].shippingAddress.custom.nativeLastName = !empty(contactDetails[detail].nativeLastName) ? contactDetails[detail].nativeLastName : '';
+                }
                 if (!empty(contactDetails[detail].region)) {
                     order.shipments[0].shippingAddress.stateCode = contactDetails[detail].region;
                 }
@@ -372,8 +383,12 @@ const getEswOcHelper = {
                 order.billingAddress.city = contactDetails[detail].city;
                 order.billingAddress.countryCode = contactDetails[detail].country;
                 order.billingAddress.postalCode = contactDetails[detail].postalCode;
-                order.billingAddress.custom.nativeFirstName = !empty(contactDetails[detail].nativeFirstName) ? contactDetails[detail].nativeFirstName : '';
-                order.billingAddress.custom.nativeLastName = !empty(contactDetails[detail].nativeLastName) ? contactDetails[detail].nativeLastName : '';
+                if ('nativeFirstName' in order.billingAddress.custom) {
+                    order.billingAddress.custom.nativeFirstName = !empty(contactDetails[detail].nativeFirstName) ? contactDetails[detail].nativeFirstName : '';
+                }
+                if ('nativeLastName' in order.billingAddress.custom) {
+                    order.billingAddress.custom.nativeLastName = !empty(contactDetails[detail].nativeLastName) ? contactDetails[detail].nativeLastName : '';
+                }
                 if (!empty(contactDetails[detail].region)) {
                     order.billingAddress.stateCode = contactDetails[detail].region;
                 }
@@ -545,15 +560,16 @@ const getEswOcHelper = {
     * @param {Object} order - SFCC order object
     */
     updateEswOrderAttributesV2: function (obj, order) {
+        this.checkAndSetOrderCustomAttribute(order, 'eswOrderConfirmationPayload', JSON.stringify(obj));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDeliveryTaxes', Number(obj.charges.shopperCurrencyDeliveryTaxes.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyDeliveryTaxes', Number(obj.charges.retailerCurrencyDeliveryTaxes.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDeliveryDuty', Number(obj.charges.shopperCurrencyDeliveryDuty.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyDeliveryDuty', Number(obj.charges.retailerCurrencyDeliveryDuty.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDuty', Number(obj.charges.shopperCurrencyDuty.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyDuty', Number(obj.charges.retailerCurrencyDuty.substring(3)));
-        this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDelivery', Number(obj.charges.shopperCurrencyDelivery.substring(3)));
+        this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDelivery', Number((this.getEswOrderAttribute(order, 'shopperCurrencyDelivery') || '').substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyDelivery', Number(obj.charges.retailerCurrencyDelivery.substring(3)));
-        this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyTaxes', Number(obj.charges.shopperCurrencyTaxes.substring(3)));
+        this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyTaxes', Number((this.getEswOrderAttribute(order, 'shopperCurrencyTaxes') || '').substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyTaxes', Number(obj.charges.retailerCurrencyTaxes.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyOtherTaxes', Number(obj.charges.shopperCurrencyOtherTaxes.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyOtherTaxes', Number(obj.charges.retailerCurrencyOtherTaxes.substring(3)));
@@ -563,17 +579,18 @@ const getEswOcHelper = {
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyUplift', Number(obj.charges.retailerCurrencyUplift.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyCode', obj.retailerCurrencyPaymentAmount.substring(0, 3));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyCode', obj.shopperCurrencyPaymentAmount.substring(0, 3));
-        this.checkAndSetOrderCustomAttribute(order, 'eswOrderNo', obj.eShopWorldOrderNumber);
+        this.checkAndSetOrderCustomAttribute(order, 'eswOrderNo', this.getEswOrderAttribute(order ,'eShopWorldOrderNumber'));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyTotal', Number(obj.charges.shopperCurrencyTotal.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyTotal', Number(obj.charges.retailerCurrencyTotal.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyPaymentAmount', Number(obj.shopperCurrencyPaymentAmount.substring(3)));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyPaymentAmount', Number(obj.retailerCurrencyPaymentAmount.substring(3)));
-        this.checkAndSetOrderCustomAttribute(order, 'eswEmailMarketingOptIn', obj.shopperCheckoutExperience.emailMarketingOptIn);
-        this.checkAndSetOrderCustomAttribute(order, 'eswSMSMarketingOptIn', !empty(obj.shopperCheckoutExperience.smsMarketingOptIn) ? obj.shopperCheckoutExperience.smsMarketingOptIn : false);
-        this.checkAndSetOrderCustomAttribute(order, 'eswPostMarketingOptIn', !empty(obj.shopperCheckoutExperience.postMarketingOptIn) ? obj.shopperCheckoutExperience.postMarketingOptIn : false);
-        this.checkAndSetOrderCustomAttribute(order, 'eswPhoneMarketingOptIn', !empty(obj.shopperCheckoutExperience.phoneMarketingOptIn) ? obj.shopperCheckoutExperience.phoneMarketingOptIn : false);
+        this.checkAndSetOrderCustomAttribute(order, 'eswEmailMarketingOptIn', this.getEswOrderAttribute(order ,'emailMarketingOptIn'));
+        this.checkAndSetOrderCustomAttribute(order, 'eswSMSMarketingOptIn', this.getEswOrderAttribute(order ,'smsMarketingOptIn') || false);
+        this.checkAndSetOrderCustomAttribute(order, 'eswPostMarketingOptIn', this.getEswOrderAttribute(order ,'postMarketingOptIn') || false);
+        this.checkAndSetOrderCustomAttribute(order, 'eswPhoneMarketingOptIn', this.getEswOrderAttribute(order ,'phoneMarketingOptIn') || false);
 
-        this.checkAndSetOrderCustomAttribute(order, 'eswDeliveryOption', obj.deliveryOption.deliveryOption);
+        let deliveryOption = this.getEswOrderAttribute(order, 'deliveryOption');
+        this.checkAndSetOrderCustomAttribute(order, 'eswDeliveryOption', deliveryOption.deliveryOption);
         // Storing CoD attributes
         if (obj.charges && !empty(obj.charges.retailerCurrencyCashOnDelivery)) {
             this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCashOnDeliveryFeeCurrency', !empty(obj.charges.retailerCurrencyCashOnDelivery) ? obj.charges.retailerCurrencyCashOnDelivery.substring(0, 3) : '');
@@ -594,8 +611,9 @@ const getEswOcHelper = {
 
         this.checkAndSetOrderCustomAttribute(order, 'eswFxrateOc', (shoppercurrencyAmount / retailercurrencyAmount).toFixed(Constants.DECIMAL_LENGTH));
         this.checkAndSetOrderCustomAttribute(order, 'eswRetailerCurrencyTotalOrderDiscount', order.custom.eswShopperCurrencyTotalOrderDiscount / order.custom.eswFxrateOc);
-        if ('shopperCurrencyDeliveryPriceInfo' in obj.deliveryOption) {
-            this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDeliveryPriceInfo', Number(obj.deliveryOption.shopperCurrencyDeliveryPriceInfo.price.substring(3)));
+        let shopperCurrencyDeliveryPriceInfo = this.getEswOrderAttribute(order, 'shopperCurrencyDeliveryPriceInfo');
+        if (!empty(shopperCurrencyDeliveryPriceInfo)) {
+            this.checkAndSetOrderCustomAttribute(order, 'eswShopperCurrencyDeliveryPriceInfo', Number(shopperCurrencyDeliveryPriceInfo.price.substring(3)));
         } else {
             this.checkAndSetOrderCustomAttribute(
                 order,
@@ -643,9 +661,11 @@ const getEswOcHelper = {
     * Update ESW Order Item level custom attibutes for OC V2
     * @param {Object} obj - ESW OC response object
     * @param {Object} lineItem - SFCC Product Line Item object
+    * @param {Object} order - order container
     * @param {Object} cartItem - Found cart object from OC response
     */
-    updateEswOrderItemAttributesV2: function (obj, lineItem, cartItem) {
+    updateEswOrderItemAttributesV2: function (obj, lineItem, cartItem, order) {
+        let priceObj = this.getEswOrderAttribute(order, 'shopperCurrencyProductPriceInfo', cartItem[0].product.productCode);
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemPriceInfoBeforeDiscount', Number(('beforeDiscount' in cartItem[0].product.shopperCurrencyProductPriceInfo) ? cartItem[0].product.shopperCurrencyProductPriceInfo.beforeDiscount.substring(3) : cartItem[0].product.shopperCurrencyProductPriceInfo.price.substring(3)));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemPriceInfoBeforeDiscount', Number(('beforeDiscount' in cartItem[0].product.retailerCurrencyProductPriceInfo) ? cartItem[0].product.retailerCurrencyProductPriceInfo.beforeDiscount.substring(3) : cartItem[0].product.retailerCurrencyProductPriceInfo.price.substring(3)));
 
@@ -656,13 +676,13 @@ const getEswOcHelper = {
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemAdministration', Number(cartItem[0].shopperCurrencyItemAdministration.substring(3)));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemDuty', Number(cartItem[0].retailerCurrencyItemDuty.substring(3)));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemDuty', Number(cartItem[0].shopperCurrencyItemDuty.substring(3)));
-        this.checkAndSetOrderCustomAttribute(lineItem, 'eswHSCode', cartItem[0].product.hsCode);
+        this.checkAndSetOrderCustomAttribute(lineItem, 'eswHSCode', this.getEswOrderAttribute(order, 'hsCode', cartItem[0].product.productCode));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemOtherTaxes', Number(cartItem[0].retailerCurrencyItemOtherTaxes.substring(3)));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemOtherTaxes', Number(cartItem[0].shopperCurrencyItemOtherTaxes.substring(3)));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemSubTotal', Number(cartItem[0].retailerCurrencyItemSubTotal.substring(3)));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemPriceInfo', Number(cartItem[0].product.retailerCurrencyProductPriceInfo.price.substring(3)));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemSubTotal', Number(cartItem[0].shopperCurrencyItemSubTotal.substring(3)));
-        this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemPriceInfo', Number(cartItem[0].product.shopperCurrencyProductPriceInfo.price.substring(3)));
+        this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemPriceInfo', !empty(priceObj) && !empty('price' in priceObj) ? Number(priceObj.price.substring(3)): 0);
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemDelivery', Number(cartItem[0].retailerCurrencyItemDelivery.substring(3)));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswShopperCurrencyItemDelivery', Number(cartItem[0].shopperCurrencyItemDelivery.substring(3)));
         this.checkAndSetOrderCustomAttribute(lineItem, 'eswRetailerCurrencyItemDeliveryDuty', Number(cartItem[0].retailerCurrencyItemDeliveryDuty.substring(3)));
@@ -691,25 +711,35 @@ const getEswOcHelper = {
         lineItem.custom.eswFulfilmentCountryIso = !empty(cartItem[0].fulfilmentCountryIso) ? cartItem[0].fulfilmentCountryIso : '';
     },
     /**
-    * Update ESW Order Item level custom attibutes for OC V2
+    * Validate inventory for all product line items of an order or basket-like object.
+    * Fails closed: a missing order, missing product or inventory lookup error is reported as unavailable.
     * @param {Object} order - SFCC order object
-    * @return {boolean} - true/ false
+    * @return {boolean} - true when every line item is available, otherwise false
     */
     validateEswOrderInventory: function (order) {
         let Logger = require('dw/system/Logger');
+        if (empty(order) || !('productLineItems' in order) || empty(order.productLineItems)) {
+            Logger.error('ESW Inventory Check Error: order or product line items not found');
+            return false;
+        }
         let hasInventory = true;
         try {
-            if (!empty(order) && 'productLineItems' in order) {
-                collections.forEach(order.productLineItems, function (item) {
-                    let availabilityLevels = item.product.availabilityModel.getAvailabilityLevels(item.quantityValue);
-                    if (item.product === null || !item.product.online || availabilityLevels.notAvailable.value !== 0) {
-                        hasInventory = false;
-                        return;
-                    }
-                });
-            }
+            collections.forEach(order.productLineItems, function (item) {
+                if (!hasInventory) {
+                    return;
+                }
+                if (empty(item) || empty(item.product) || !item.product.online) {
+                    hasInventory = false;
+                    return;
+                }
+                let availabilityLevels = item.product.availabilityModel.getAvailabilityLevels(item.quantityValue);
+                if (empty(availabilityLevels) || empty(availabilityLevels.notAvailable) || availabilityLevels.notAvailable.value !== 0) {
+                    hasInventory = false;
+                }
+            });
         } catch (e) {
             Logger.error('Error in getting product inventory: {0} {1}', e.message, e.stack);
+            hasInventory = false;
         }
         return hasInventory;
     },
@@ -766,9 +796,9 @@ const getEswOcHelper = {
         if (!order || !order.shipments || !order.shipments[0]) {
             return; // If order or shipment is not available, exit the function
         }
-        let parsedEswShopperDeliveryObjects = order.custom
-            && order.custom.eswShopperCurrencyDeliveryDiscountsInfo
-            && JSON.parse(order.custom.eswShopperCurrencyDeliveryDiscountsInfo)[0];
+        let eswShopperCurrencyDeliveryDiscountsInfo = this.getEswOrderAttribute(order, 'eswShopperCurrencyDeliveryDiscountsInfo');
+        let parsedEswShopperDeliveryObjects = eswShopperCurrencyDeliveryDiscountsInfo
+            && JSON.parse(eswShopperCurrencyDeliveryDiscountsInfo)[0];
         let eswDiscountsFlat = [];
         if (parsedEswShopperDeliveryObjects
             && parsedEswShopperDeliveryObjects.deliveryOptionsPriceInfo
@@ -790,6 +820,99 @@ const getEswOcHelper = {
             });
         });
         eswHelper.removeThresholdPromo(order);
+    },
+    /**
+    * Returns attribute value from payload or custom order attributes
+    * @param {dw.order.Order} order - The order object
+    * @param {string} attributeId - attributeId
+    * @param {string|null} productCode - optional product code for line item lookup
+    * @param {boolean|null} orderAttributes - orderAttributes
+    * @returns {Object|boolean|string} - found value
+    */
+    getEswOrderAttribute: function (order, attributeId, productCode, orderAttributes) {
+        try {
+            if (!order || !attributeId) {
+                return null;
+            }
+
+            let findValue = function (data) {
+                if (!data || typeof data !== 'object') {
+                    return null;
+                }
+
+                if (Array.isArray(data)) {
+                    for (let i = 0; i < data.length; i++) {
+                        let value = findValue(data[i]);
+                        if (value != null) {
+                            return value;
+                        }
+                    }
+                    return null;
+                }
+
+                if (Object.prototype.hasOwnProperty.call(data, attributeId)) {
+                    return data[attributeId];
+                }
+
+                for (let key in data) {
+                    let value = findValue(data[key]);
+                    if (value != null) {
+                        return value;
+                    }
+                }
+
+                return null;
+            };
+
+            let payload = order.custom && order.custom.eswOrderConfirmationPayload;
+            let value = null;
+
+            if (payload) {
+                let payloadObj = JSON.parse(payload);
+
+                if (orderAttributes) {
+                    return findValue(payloadObj.charges);
+                }
+
+                // Product specific lookup
+                if (productCode) {
+                    let items = [];
+
+                    if (Array.isArray(payloadObj.lineItems)) {
+                        items = payloadObj.lineItems;
+                    } else if (Array.isArray(payloadObj.cartItems)) {
+                        items = payloadObj.cartItems;
+                    }
+
+                    let matchingItem = items.find(function (item) {
+                        return item.product && item.product.productCode === productCode;
+                    });
+
+                    if (matchingItem) {
+                        value = findValue(matchingItem);
+                    }
+                } else {
+                    // Existing behavior
+                    value = findValue(payloadObj);
+                }
+            }
+
+            if (value != null) {
+                return value;
+            }
+
+            if (order.custom && Object.prototype.hasOwnProperty.call(order.custom, attributeId)) {
+                value = order.custom[attributeId];
+                return value;
+            }
+
+            return null;
+
+        } catch (e) {
+            eswHelper.eswInfoLogger('ESW Get Attribute Helper Error: {0}', e.message);
+
+            return null;
+        }
     }
 };
 

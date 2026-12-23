@@ -2,9 +2,21 @@
 <metadata xmlns="http://www.demandware.com/xml/impex/metadata/2006-10-31">
     <type-extension type-id="Order">
         <custom-attribute-definitions>
-            <attribute-definition attribute-id="eswShopperCurrencyAdministration">
-                <display-name xml:lang="x-default">ESW Shopper Currency Administration</display-name>
-                <description xml:lang="x-default">Administration Charges</description>
+             <attribute-definition attribute-id="eswOrderConfirmationPayload">
+                <display-name xml:lang="x-default">ESW Order Confirmation Payload</display-name>
+                <description xml:lang="x-default">ESW Order Confirmation Payload JSON</description>
+                <type>text</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+            </attribute-definition>
+            <attribute-definition attribute-id="eswShopperCurrencyTotalOrderDiscount">
+                <display-name xml:lang="x-default">ESW Shopper Currency Total Order Discount</display-name>
+                <type>double</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+            </attribute-definition>
+            <attribute-definition attribute-id="eswRetailerCurrencyTotalOrderDiscount">
+                <display-name xml:lang="x-default">ESW Retailer Currency Total Order Discount</display-name>
                 <type>double</type>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
@@ -16,60 +28,9 @@
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyAdministration">
-                <display-name xml:lang="x-default">ESW Retailer Currency Administration</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyCode">
-                <display-name xml:lang="x-default">ESW Retailer Currency Code</display-name>
-                <description xml:lang="x-default">Base Currency Code set in the preference of ESW</description>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyDuty">
-                <display-name xml:lang="x-default">ESW Shopper Currency Duty</display-name>
-                <description xml:lang="x-default">Duty Charges</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyDuty">
-                <display-name xml:lang="x-default">ESW Retailer Currency Duty</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswFraudHold">
-                <display-name xml:lang="x-default">ESW Fraud Hold</display-name>
-                <description xml:lang="x-default">Fraudulent activity Information</description>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswFxrate">
-                <display-name xml:lang="x-default">ESW Order Place FX Rate</display-name>
-                <description xml:lang="x-default">FX rate used for converting prices on Order Placement</description>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
             <attribute-definition attribute-id="eswFxrateOc">
                 <display-name xml:lang="x-default">ESW Order Confirmation FX Rate</display-name>
                 <description xml:lang="x-default">FX rate used for converting prices on Order Confirmation</description>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswOrderNo">
-                <display-name xml:lang="x-default">ESW Order Number</display-name>
-                <description xml:lang="x-default">ESW Order Number received from ESW</description>
                 <type>string</type>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
@@ -87,177 +48,6 @@
                 <display-name xml:lang="x-default">ESW Received ASN?</display-name>
                 <description xml:lang="x-default">Does ESW received Advanced Shipping Notification for this order?</description>
                 <type>boolean</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyTotal">
-                <display-name xml:lang="x-default">ESW Shopper Currency Total</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyTotal">
-                <display-name xml:lang="x-default">ESW Retailer Currency Total</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyOtherTaxes">
-                <display-name xml:lang="x-default">ESW Shopper Currency Other Taxes</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyOtherTaxes">
-                <display-name xml:lang="x-default">ESW Retailer Currency Other Taxes</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyPaymentAmount">
-                <display-name xml:lang="x-default">ESW Retailer Currency Payment Amount</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyPaymentAmount">
-                <display-name xml:lang="x-default">ESW Shopper Currency Payment Amount</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyCode">
-                <display-name xml:lang="x-default">ESW Shopper Currency Code</display-name>
-                <description xml:lang="x-default">ESW Currency Code in which payment is done</description>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswPaymentMethod">
-                <display-name xml:lang="x-default">ESW Payment Method</display-name>
-                <description xml:lang="x-default">The payment method details</description>
-                <type>text</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyDelivery">
-                <display-name xml:lang="x-default">ESW Shopper Currency Delivery</display-name>
-                <description xml:lang="x-default">Shipping Cost</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyDelivery">
-                <display-name xml:lang="x-default">ESW Retailer Currency Delivery</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyDeliveryDuty">
-                <display-name xml:lang="x-default">ESW Shopper Currency Delivery Duty</display-name>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyDeliveryDuty">
-                <display-name xml:lang="x-default">ESW Retailer Currency Delivery Duty</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyDeliveryTaxes">
-                <display-name xml:lang="x-default">ESW Shopper Currency Delivery Taxes</display-name>
-                <description xml:lang="x-default">Tax on shipping charge.&#13;This will be used to construct final shipping cost to be shown on order history</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyDeliveryTaxes">
-                <display-name xml:lang="x-default">ESW Retailer Currency Delivery Taxes</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyDeliveryPriceInfo">
-                <display-name xml:lang="x-default">ESW Retailer Currency Delivery Price Info</display-name>
-                <description xml:lang="x-default">Total of the shipping cost in the retailer’s base currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyDeliveryPriceInfo">
-                <display-name xml:lang="x-default">ESW Shopper Currency Delivery Price Info</display-name>
-                <description xml:lang="x-default">Total of the shipping cost in the shoppers payment / shopper currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyTaxes">
-                <display-name xml:lang="x-default">ESW Shopper Currency Taxes</display-name>
-                <description xml:lang="x-default">Tax Amount</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyTaxes">
-                <display-name xml:lang="x-default">ESW Retailer Currency Taxes</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyUplift">
-                <display-name xml:lang="x-default">ESW Shopper Currency Uplift</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyUplift">
-                <display-name xml:lang="x-default">ESW Retailer Currency Uplift</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswEmailMarketingOptIn">
-                <display-name xml:lang="x-default">ESW Email Marketing Opt In</display-name>
-                <type>boolean</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyOrderDiscountsInfo">
-                <display-name xml:lang="x-default">ESW Shopper Currency Order Discounts Info</display-name>
-                <type>text</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyOrderDiscountsInfo">
-                <display-name xml:lang="x-default">ESW Retailer Currency Order Discounts Info</display-name>
-                <type>text</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyDeliveryDiscountsInfo">
-                <display-name xml:lang="x-default">ESW Shopper Currency Delivery Discounts Info</display-name>
-                <type>text</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyDeliveryDiscountsInfo">
-                <display-name xml:lang="x-default">ESW Retailer Currency Delivery Discounts Info</display-name>
-                <type>text</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyTotalOrderDiscount">
-                <display-name xml:lang="x-default">ESW Retailer Currency Total Order Discount</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyTotalOrderDiscount">
-                <display-name xml:lang="x-default">ESW Shopper Currency Total Order Discount</display-name>
-                <type>double</type>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
@@ -371,71 +161,10 @@
                 <externally-managed-flag>false</externally-managed-flag>
                 <min-length>0</min-length>
             </attribute-definition>
-            <attribute-definition attribute-id="eswSMSMarketingOptIn">
-                <display-name xml:lang="x-default">ESW SMS Marketing Opt In</display-name>
-                <description xml:lang="x-default">Does shopper opted in for this order?</description>
-                <type>boolean</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
             <attribute-definition attribute-id="eswCreateOutboundShipment">
                 <display-name xml:lang="x-default">IS ESW Outbound Shipment Created?</display-name>
                 <description xml:lang="x-default">ESW Create Outbound Shipment?</description>
                 <type>boolean</type>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCashOnDeliveryFeeCurrency">
-                <display-name xml:lang="x-default">ESW Retailer Cash On Delivery Fee Currency</display-name>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCashOnDeliveryTaxFeeCurrency">
-                <display-name xml:lang="x-default">ESW Retailer Cash On Delivery Tax Fee Currency</display-name>
-                <description xml:lang="x-default">ESW Retailer Cash On Delivery Tax Fee Currency</description>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCashOnDeliveryTaxFee">
-                <display-name xml:lang="x-default">ESW Retailer Cash On Delivery Tax Fee</display-name>
-                <description xml:lang="x-default">ESW Retailer Cash On Delivery Tax Fee</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCashOnDeliveryFee">
-                <display-name xml:lang="x-default">ESW Retailer Cash On Delivery Fee</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCashOnDeliveryFeeCurrency">
-                <display-name xml:lang="x-default">ESW Shopper Cash On Delivery Fee Currency</display-name>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCashOnDeliveryTaxFeeCurrency">
-                <display-name xml:lang="x-default">ESW Shopper Cash On Delivery Tax Fee Currency</display-name>
-                <description xml:lang="x-default">ESW Shopper Cash On Delivery Tax Fee Currency</description>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCashOnDeliveryTaxFee">
-                <display-name xml:lang="x-default">ESW Shopper Cash On Delivery Tax Fee</display-name>
-                <description xml:lang="x-default">ESW Shopper Cash On Delivery Tax Fee</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCashOnDeliveryFee">
-                <display-name xml:lang="x-default">ESW Shopper Cash On Delivery Fee</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
             <attribute-definition attribute-id="eswBasketUuid">
                 <display-name xml:lang="x-default">ESW Basket UUID</display-name>
@@ -456,75 +185,20 @@
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
-            <attribute-definition attribute-id="eswPhoneMarketingOptIn">
-                <display-name xml:lang="x-default">ESW Phone Marketing Optin</display-name>
-                <type>boolean</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswPostMarketingOptIn">
-                <display-name xml:lang="x-default">ESW Post Marketing Optin</display-name>
-                <type>boolean</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
         </custom-attribute-definitions>
         <group-definitions>
             <attribute-group group-id="eswV2">
                 <display-name xml:lang="x-default">ESW Order Confirmation</display-name>
-                <attribute attribute-id="eswOrderNo"/>
-                <attribute attribute-id="eswFxrate"/>
+                <attribute attribute-id="eswOrderConfirmationPayload"/>
                 <attribute attribute-id="eswFxrateOc"/>
-                <attribute attribute-id="eswPaymentMethod"/>
-                <attribute attribute-id="eswFraudHold"/>
-                <attribute attribute-id="eswEmailMarketingOptIn"/>
-                <attribute attribute-id="eswSMSMarketingOptIn"/>
-                <attribute attribute-id="eswPostMarketingOptIn"/>
-                <attribute attribute-id="eswPhoneMarketingOptIn"/>
-            </attribute-group>
-            <attribute-group group-id="eswV2RetailerCurrency">
-                <display-name xml:lang="x-default">ESW Retailer Currency Order Confirmation</display-name>
-                <attribute attribute-id="eswRetailerCurrencyCode"/>
-                <attribute attribute-id="eswRetailerCurrencyPaymentAmount"/>
-                <attribute attribute-id="eswRetailerCurrencyTotal"/>
-                <attribute attribute-id="eswRetailerCurrencyUplift"/>
-                <attribute attribute-id="eswRetailerCurrencyDuty"/>
-                <attribute attribute-id="eswRetailerCurrencyTaxes"/>
-                <attribute attribute-id="eswRetailerCurrencyDeliveryPriceInfo"/>
-                <attribute attribute-id="eswRetailerCurrencyDelivery"/>
-                <attribute attribute-id="eswRetailerCurrencyDeliveryDuty"/>
-                <attribute attribute-id="eswRetailerCurrencyDeliveryTaxes"/>
-                <attribute attribute-id="eswRetailerCurrencyAdministration"/>
-                <attribute attribute-id="eswRetailerCurrencyOtherTaxes"/>
-                <attribute attribute-id="eswRetailerCurrencyTotalOrderDiscount"/>
-                <attribute attribute-id="eswRetailerCurrencyOrderDiscountsInfo"/>
-                <attribute attribute-id="eswRetailerCurrencyDeliveryDiscountsInfo"/>
-                <attribute attribute-id="eswRetailerCashOnDeliveryFeeCurrency"/>
-                <attribute attribute-id="eswRetailerCashOnDeliveryFee"/>
-                <attribute attribute-id="eswRetailerCashOnDeliveryTaxFeeCurrency"/>
-                <attribute attribute-id="eswRetailerCashOnDeliveryTaxFee"/>
             </attribute-group>
             <attribute-group group-id="eswV2ShopperCurrency">
                 <display-name xml:lang="x-default">ESW Shopper Currency Order Confirmation</display-name>
-                <attribute attribute-id="eswShopperCurrencyCode"/>
-                <attribute attribute-id="eswShopperCurrencyPaymentAmount"/>
-                <attribute attribute-id="eswShopperCurrencyTotal"/>
-                <attribute attribute-id="eswShopperCurrencyUplift"/>
-                <attribute attribute-id="eswShopperCurrencyDuty"/>
-                <attribute attribute-id="eswShopperCurrencyTaxes"/>
-                <attribute attribute-id="eswShopperCurrencyDeliveryPriceInfo"/>
-                <attribute attribute-id="eswShopperCurrencyDelivery"/>
-                <attribute attribute-id="eswShopperCurrencyDeliveryDuty"/>
-                <attribute attribute-id="eswShopperCurrencyDeliveryTaxes"/>
-                <attribute attribute-id="eswShopperCurrencyAdministration"/>
-                <attribute attribute-id="eswShopperCurrencyOtherTaxes"/>
                 <attribute attribute-id="eswShopperCurrencyTotalOrderDiscount"/>
-                <attribute attribute-id="eswShopperCurrencyOrderDiscountsInfo"/>
-                <attribute attribute-id="eswShopperCurrencyDeliveryDiscountsInfo"/>
-                <attribute attribute-id="eswShopperCashOnDeliveryFeeCurrency"/>
-                <attribute attribute-id="eswShopperCashOnDeliveryFee"/>
-                <attribute attribute-id="eswShopperCashOnDeliveryTaxFeeCurrency"/>
-                <attribute attribute-id="eswShopperCashOnDeliveryTaxFee"/>
+            </attribute-group>
+            <attribute-group group-id="eswV2RetailerCurrency">
+                <display-name xml:lang="x-default">ESW Retailer Currency Order Confirmation</display-name>
+                <attribute attribute-id="eswRetailerCurrencyTotalOrderDiscount"/>
             </attribute-group>
             <attribute-group group-id="eswV4Package">
                 <display-name xml:lang="x-default">ESW Package Information</display-name>
@@ -779,117 +453,15 @@ Enter ISO Codes or ALL(not returnable for all countries)</description>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
-            <attribute-definition attribute-id="eswFulfilmentCountryIso">
-                <display-name xml:lang="x-default">ESW Fulfilment Country ISO</display-name>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
             <attribute-definition attribute-id="eswDeliveryOption">
                 <display-name xml:lang="x-default">ESW Delivery Option</display-name>
                 <type>string</type>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemDiscountsInfo">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Discounts Info</display-name>
-                <description xml:lang="x-default">Discount on cart items in shopper's currency</description>
-                <type>text</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCashOnDeliveryFeeCurrency">
-                <display-name xml:lang="x-default">ESW Retailer Cash On Delivery Item Fee Currency</display-name>
+            <attribute-definition attribute-id="eswFulfilmentCountryIso">
+                <display-name xml:lang="x-default">ESW Fulfilment Country ISO</display-name>
                 <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCashOnDeliveryTaxFeeCurrency">
-                <display-name xml:lang="x-default">ESW Retailer Cash On Delivery Tax Fee Currency</display-name>
-                <description xml:lang="x-default">ESW Retailer Cash On Delivery Tax Fee Currency</description>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCashOnDeliveryTaxFee">
-                <display-name xml:lang="x-default">ESW Retailer Cash On Delivery Tax Fee</display-name>
-                <description xml:lang="x-default">ESW Retailer Cash On Delivery Tax Fee</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCashOnDeliveryFee">
-                <display-name xml:lang="x-default">ESW Retailer Cash On Delivery Item Fee</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCashOnDeliveryFeeCurrency">
-                <display-name xml:lang="x-default">ESW Shopper Cash On Delivery Item Fee Currency</display-name>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCashOnDeliveryFee">
-                <display-name xml:lang="x-default">ESW Shopper Cash On Delivery Item Fee</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCashOnDeliveryTaxFeeCurrency">
-                <display-name xml:lang="x-default">ESW Shopper Cash On Delivery Tax Fee Currency</display-name>
-                <description xml:lang="x-default">ESW Shopper Cash On Delivery Tax Fee Currency</description>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCashOnDeliveryTaxFee">
-                <display-name xml:lang="x-default">ESW Shopper Cash On Delivery Tax Fee</display-name>
-                <description xml:lang="x-default">ESW Shopper Cash On Delivery Tax Fee</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemDiscountsInfo">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Discounts Info</display-name>
-                <description xml:lang="x-default">Discount on cart items in retailer's currency</description>
-                <type>text</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemAdministration">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Administration</display-name>
-                <description xml:lang="x-default">Administration fee on product quantity in retailer’s base currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemAdministration">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Administration</display-name>
-                <description xml:lang="x-default">Administration fee on product quantity in shoppers payment / shopper currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemPriceInfoBeforeDiscount">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Price Info Before Discount</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemDuty">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Duty</display-name>
-                <description xml:lang="x-default">Duty on product quantity in retailer’s base currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemDuty">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Duty</display-name>
-                <description xml:lang="x-default">Duty on product quantity in shoppers payment / shopper currency</description>
-                <type>double</type>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
@@ -900,129 +472,9 @@ Enter ISO Codes or ALL(not returnable for all countries)</description>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
-            <attribute-definition attribute-id="eswHSCode">
-                <display-name xml:lang="x-default">ESW HS Code</display-name>
-                <description xml:lang="x-default">Regionalised harmonized commodity description and coding system value for the product</description>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemOtherTaxes">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Other Taxes</display-name>
-                <description xml:lang="x-default">Other fee’s / taxes on product in retailer’s base currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemOtherTaxes">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Other Taxes</display-name>
-                <description xml:lang="x-default">Other fee’s / taxes on product quantity in shoppers payment / shopper currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemPriceInfoBeforeDiscount">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Price Info Before Discount</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemSubTotal">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Sub Total</display-name>
-                <description xml:lang="x-default">Unit total exclusive of all taxes and fees in the retailer’s base currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemPriceInfo">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Price Info</display-name>
-                <description xml:lang="x-default">Unit total inclusive of all taxes and fees in the retailer’s base currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemSubTotal">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Sub Total</display-name>
-                <description xml:lang="x-default">Unit total exclusive of all taxes and fees in the shoppers payment / Shopper currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemPriceInfo">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Price Info</display-name>
-                <description xml:lang="x-default">Unit total inclusive of all taxes and fees in the shoppers payment / shopper currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemDelivery">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Delivery</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemDelivery">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Delivery</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemDeliveryDuty">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Delivery Duty</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemDeliveryDuty">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Delivery Duty</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemDeliveryTaxes">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Delivery Taxes</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemDeliveryTaxes">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Delivery Taxes</display-name>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
             <attribute-definition attribute-id="eswUnitPrice">
                 <display-name xml:lang="x-default">ESW Unit Price</display-name>
                 <description xml:lang="x-default">Unit Price after all discount in shopper currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemUplift">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Uplift</display-name>
-                <description xml:lang="x-default">Retailer uplift on product quantity in retailer’s base currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemUplift">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Uplift</display-name>
-                <description xml:lang="x-default">Retailer uplift on product quantity in shoppers payment / shopper currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswRetailerCurrencyItemTaxes">
-                <display-name xml:lang="x-default">ESW Retailer Currency Item Taxes</display-name>
-                <description xml:lang="x-default">Vat on product quantity in retailer’s base currency</description>
-                <type>double</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswShopperCurrencyItemTaxes">
-                <display-name xml:lang="x-default">ESW Shopper Currency Item Taxes</display-name>
-                <description xml:lang="x-default">Vat on product quantity in shoppers payment / shopper currency</description>
                 <type>double</type>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
@@ -1091,62 +543,15 @@ Enter ISO Codes or ALL(not returnable for all countries)</description>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
-            <attribute-definition attribute-id="eswArticleCharges">
-                <display-name xml:lang="x-default">ESW Article Charges</display-name>
-                <description xml:lang="x-default">The charges on Article(unit product) level</description>
-                <type>text</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
         </custom-attribute-definitions>
         <group-definitions>
             <attribute-group group-id="eswNewConfirmation">
                 <display-name xml:lang="x-default">ESW Order Items Confirmation</display-name>
                 <attribute attribute-id="eswUnitPrice"/>
-                <attribute attribute-id="eswHSCode"/>
                 <attribute attribute-id="eswDeltaRoundingValue"/>
                 <attribute attribute-id="eswLineItemId"/>
                 <attribute attribute-id="eswReturnProhibited"/>
-                <attribute attribute-id="eswArticleCharges"/>
                 <attribute attribute-id="eswIsDigitalProduct"/>
-            </attribute-group>
-            <attribute-group group-id="eswRetailerCurrencyItemsConfirmation">
-                <display-name xml:lang="x-default">ESW Retailer Currency Order Items Confirmation</display-name>
-                <attribute attribute-id="eswRetailerCurrencyItemPriceInfoBeforeDiscount"/>
-                <attribute attribute-id="eswRetailerCurrencyItemPriceInfo"/>
-                <attribute attribute-id="eswRetailerCurrencyItemSubTotal"/>
-                <attribute attribute-id="eswRetailerCurrencyItemUplift"/>
-                <attribute attribute-id="eswRetailerCurrencyItemDuty"/>
-                <attribute attribute-id="eswRetailerCurrencyItemTaxes"/>
-                <attribute attribute-id="eswRetailerCurrencyItemDelivery"/>
-                <attribute attribute-id="eswRetailerCurrencyItemDeliveryDuty"/>
-                <attribute attribute-id="eswRetailerCurrencyItemDeliveryTaxes"/>
-                <attribute attribute-id="eswRetailerCurrencyItemAdministration"/>
-                <attribute attribute-id="eswRetailerCurrencyItemOtherTaxes"/>
-                <attribute attribute-id="eswRetailerCurrencyItemDiscountsInfo"/>
-                <attribute attribute-id="eswRetailerCashOnDeliveryFeeCurrency"/>
-                <attribute attribute-id="eswRetailerCashOnDeliveryFee"/>
-                <attribute attribute-id="eswRetailerCashOnDeliveryTaxFeeCurrency"/>
-                <attribute attribute-id="eswRetailerCashOnDeliveryTaxFee"/>
-            </attribute-group>
-            <attribute-group group-id="eswShopperCurrencyItemsConfirmation">
-                <display-name xml:lang="x-default">ESW Shopper Currency Order Items Confirmation</display-name>
-                <attribute attribute-id="eswShopperCurrencyItemPriceInfoBeforeDiscount"/>
-                <attribute attribute-id="eswShopperCurrencyItemPriceInfo"/>
-                <attribute attribute-id="eswShopperCurrencyItemSubTotal"/>
-                <attribute attribute-id="eswShopperCurrencyItemUplift"/>
-                <attribute attribute-id="eswShopperCurrencyItemDuty"/>
-                <attribute attribute-id="eswShopperCurrencyItemTaxes"/>
-                <attribute attribute-id="eswShopperCurrencyItemDelivery"/>
-                <attribute attribute-id="eswShopperCurrencyItemDeliveryDuty"/>
-                <attribute attribute-id="eswShopperCurrencyItemDeliveryTaxes"/>
-                <attribute attribute-id="eswShopperCurrencyItemAdministration"/>
-                <attribute attribute-id="eswShopperCurrencyItemOtherTaxes"/>
-                <attribute attribute-id="eswShopperCurrencyItemDiscountsInfo"/>
-                <attribute attribute-id="eswShopperCashOnDeliveryFeeCurrency"/>
-                <attribute attribute-id="eswShopperCashOnDeliveryFee"/>
-                <attribute attribute-id="eswShopperCashOnDeliveryTaxFeeCurrency"/>
-                <attribute attribute-id="eswShopperCashOnDeliveryTaxFee"/>
             </attribute-group>
             <attribute-group group-id="ESW Multi Origin">
                 <display-name xml:lang="x-default">ESW Multi Origin</display-name>
@@ -1339,20 +744,7 @@ Enter ISO Codes or ALL(not returnable for all countries)</description>
                 <type>boolean</type>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
-                <default-value>false</default-value>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswBasicAuthPassword">
-                <display-name xml:lang="x-default">ESW Basic Authentication Password</display-name>
-                <type>password</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswBasicAuthUser">
-                <display-name xml:lang="x-default">ESW Basic Authentication User</display-name>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
+                <default-value>true</default-value>
             </attribute-definition>
             <attribute-definition attribute-id="eswCatalogFeedDelimiter">
                 <display-name xml:lang="x-default">ESW Catalog Feed Delimiter</display-name>
@@ -1430,19 +822,6 @@ Example: &#13;
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
                 <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswClientID">
-                <display-name xml:lang="x-default">ESW Client ID for authorization request</display-name>
-                <type>string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-                <min-length>0</min-length>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswClientSecret">
-                <display-name xml:lang="x-default">ESW Client Secret for authorization request</display-name>
-                <type>password</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
             <attribute-definition attribute-id="eswEnableCountryLandingbar">
                 <display-name xml:lang="x-default">ESW Enable Country Selector on Landing Page</display-name>
@@ -1604,12 +983,6 @@ Example: &#13;
                 <description xml:lang="x-default">Send Product Line custom attributes using this preference.&#13;
 [Format: EswKeyField|ProductLineItemCustomAttributeID]</description>
                 <type>set-of-string</type>
-                <mandatory-flag>false</mandatory-flag>
-                <externally-managed-flag>false</externally-managed-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="eswProductionClientSecret">
-                <display-name xml:lang="x-default">ESW Production Client Secret for Price Feed authorization request</display-name>
-                <type>password</type>
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
@@ -1991,11 +1364,7 @@ Example: &#13;
                 <attribute attribute-id="enableGeoLookup"/>
                 <attribute attribute-id="eswEnableGeoIpAlert"/>
                 <attribute attribute-id="eswRetailerBrandCode"/>
-                <attribute attribute-id="eswClientID"/>
-                <attribute attribute-id="eswClientSecret"/>
                 <attribute attribute-id="eswBasicAuthEnabled"/>
-                <attribute attribute-id="eswBasicAuthUser"/>
-                <attribute attribute-id="eswBasicAuthPassword"/>
                 <attribute attribute-id="eswInstance"/>
                 <attribute attribute-id="eswEnableReturnProhibition"/>
                 <attribute attribute-id="eswImageType"/>
@@ -2028,7 +1397,6 @@ Example: &#13;
                 <attribute attribute-id="eswEnableFrontendPricesConversion"/>
                 <attribute attribute-id="eswPriceFeedInstance"/>
                 <attribute attribute-id="eswPricingAdvisorVersion"/>
-                <attribute attribute-id="eswProductionClientSecret"/>
                 <attribute attribute-id="eswLocalizedPricingCountries"/>
                 <attribute attribute-id="eswLocalizedPromotions"/>
                 <attribute attribute-id="eswSkipFlaggedLocalPrice"/>
@@ -2133,31 +1501,6 @@ Example: &#13;
             </attribute-definition>
         </custom-attribute-definitions>
     </type-extension>
-
-    <type-extension type-id="OrderAddress">
-        <custom-attribute-definitions>
-            <attribute-definition attribute-id="nativeFirstName">
-                    <display-name xml:lang="x-default">Native First Name for Japanese</display-name>
-                    <description xml:lang="x-default">This attribute will store the native First Name for Japanese Shoppers</description>
-                    <type>string</type>
-                    <mandatory-flag>false</mandatory-flag>
-            </attribute-definition>
-            <attribute-definition attribute-id="nativeLastName">
-                    <display-name xml:lang="x-default">Native Last Name for Japanese</display-name>
-                    <description xml:lang="x-default">This attribute will store the native Last Name for Japanese Shoppers</description>
-                    <type>string</type>
-                    <mandatory-flag>false</mandatory-flag>
-            </attribute-definition>
-        </custom-attribute-definitions>
-        <group-definitions>
-            <attribute-group group-id="Japense Katakana Name">
-                <display-name xml:lang="x-default">Japanese Native Name</display-name>
-                <attribute attribute-id="nativeFirstName"/>
-                <attribute attribute-id="nativeLastName"/>
-            </attribute-group>
-        </group-definitions>
-    </type-extension>
-
     <type-extension type-id="Shipment">
         <custom-attribute-definitions>
             <attribute-definition attribute-id="eswOutboundShipmentJson">

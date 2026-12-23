@@ -8,10 +8,9 @@ const jwtDecode = require('*/cartridge/scripts/jwt/decode');
 const Bytes = require('dw/util/Bytes');
 const Encoding = require('dw/crypto/Encoding');
 const Signature = require('dw/crypto/Signature');
-const StringUtils = require('dw/util/StringUtils');
-const Mac = require('dw/crypto/Mac');
 
 const JWTAlgoToSFCCMapping = jwtHelper.JWTAlgoToSFCCMapping;
+const SUPPORTED_VERIFICATION_ALGORITHMS = ['RS256'];
 
 /**
  * Verifies the RSA signature of the JWT.
@@ -22,7 +21,7 @@ const JWTAlgoToSFCCMapping = jwtHelper.JWTAlgoToSFCCMapping;
  * @returns {boolean} - True if the signature is valid, false otherwise.
  */
 function createRSAVerifier(signature, input, publicKey, algorithm) {
-    let jwtSignatureInBytes = new Encoding.fromBase64(signature);
+    let jwtSignatureInBytes = Encoding.fromBase64(jwtHelper.toBase64Encoded(signature));
     let contentToVerifyInBytes = new Bytes(input);
 
     let apiSig = new Signature();
@@ -30,38 +29,20 @@ function createRSAVerifier(signature, input, publicKey, algorithm) {
     return verified;
 }
 
-/**
- * Verifies the HMAC signature of the JWT.
- * @param {string} signature - The JWT signature.
- * @param {string} input - The input string to verify.
- * @param {string} secret - The secret key to use for verification.
- * @param {string} algorithm - The algorithm to use for verification.
- * @returns {boolean} - True if the signature is valid, false otherwise.
- */
-function createHMACVerifier(signature, input, secret, algorithm) {
-    let mac = new Mac(JWTAlgoToSFCCMapping[algorithm]);
-    let inputInBytes = new Bytes(input);
-    let secretInBytes = new Bytes(secret);
+function getRSAPublicKey(jsonWebKey) {
+    if (jsonWebKey === null || typeof jsonWebKey !== 'object') {
+        return null;
+    }
+    if (jsonWebKey.kty !== 'RSA' || !jsonWebKey.n || !jsonWebKey.e) {
+        return null;
+    }
 
-    // create digest of input & compare against jwt signature
-    let outputInBytes = mac.digest(inputInBytes, secretInBytes);
-    let outputInString = Encoding.toBase64(outputInBytes);
-
-    // signature is base64UrlEncoded so convert input to same
-    let urlEncodedOutput = jwtHelper.toBase64UrlEncoded(outputInString);
-
-    return signature === urlEncodedOutput;
+    let keyHelper = require('*/cartridge/scripts/jwt/jwkToPemHelper');
+    return keyHelper.getRSAPublicKey(jsonWebKey.n, jsonWebKey.e);
 }
 
 const JWTAlgoToVerifierMapping = {
     RS256: createRSAVerifier,
-    RS384: createRSAVerifier,
-    RS512: createRSAVerifier,
-    HS256: createHMACVerifier,
-    HS384: createHMACVerifier,
-    HS512: createHMACVerifier,
-    PS256: createRSAVerifier,
-    PS384: createRSAVerifier
 };
 
 /**
@@ -86,13 +67,12 @@ function verifyJWT(jwt, options) {
         return false;
     }
 
-    let algorithm = decodedToken.header.alg;
-    let parts = jwt.split('.');
-
-    let supportedAlgorithms = jwtHelper.SUPPORTED_ALGORITHMS;
-    if (supportedAlgorithms.indexOf(algorithm) === -1) {
-        throw new Error(StringUtils.format('JWT Algorithm {0} not supported', algorithm));
+    let algorithm = SUPPORTED_VERIFICATION_ALGORITHMS[0];
+    if (!algorithm || decodedToken.header.alg !== algorithm) {
+        return false;
     }
+
+    let parts = jwt.split('.');
 
     let header = parts[0];
     let payload = parts[1];
@@ -105,10 +85,7 @@ function verifyJWT(jwt, options) {
         publicKeyOrSecret = options.publicKeyOrSecret;
     } else if (options.publicKeyOrSecret && typeof options.publicKeyOrSecret === 'function') {
         let jsonWebKey = options.publicKeyOrSecret(decodedToken);
-        if (jsonWebKey && jsonWebKey.n && jsonWebKey.e) {
-            let keyHelper = require('*/cartridge/scripts/jwt/jwkToPemHelper');
-            publicKeyOrSecret = keyHelper.getRSAPublicKey(jsonWebKey.n, jsonWebKey.e);
-        }
+        publicKeyOrSecret = getRSAPublicKey(jsonWebKey);
     }
 
     if (!publicKeyOrSecret) {
@@ -116,37 +93,44 @@ function verifyJWT(jwt, options) {
     }
 
     let verifier = JWTAlgoToVerifierMapping[algorithm];
-    if (!verifier) {
-        throw new Error(StringUtils.format('No verifier function found for supplied algorithm {0}', algorithm));
-    }
-
     let verified = verifier(jwtSig, contentToVerify, publicKeyOrSecret, algorithm);
     if (!verified) {
         return false;
     }
 
     payload = decodedToken.payload;
+    if (!Number.isFinite(payload.exp)) {
+        return false;
+    }
+
+    let issuer = payload.iss;
+    let audience = payload.aud;
+    let hasValidAudience = typeof audience === 'string' && audience.length > 0;
+    if (Array.isArray(audience)) {
+        hasValidAudience = audience.some(function (value) {
+            return typeof value === 'string' && value.length > 0;
+        });
+    }
+    if (typeof issuer !== 'string' || !issuer || !hasValidAudience) {
+        return false;
+    }
+
     if (!options.ignoreExpiration) {
-        let jwtExp = payload.exp;
-        // seconds to ms
-        let expirationDate = new Date(jwtExp * 1000);
-        let currentDate = new Date();
-        // expired
-        if (expirationDate < currentDate) {
+        let currentTimestamp = Date.now() / 1000;
+        if (payload.exp <= currentTimestamp) {
             return false;
         }
     }
 
     if (options.audience) {
-        let aud = payload.aud;
-        if (options.audience !== aud) {
+        let audienceMatches = typeof audience === 'string' ? options.audience === audience : audience.includes(options.audience);
+        if (!audienceMatches) {
             return false;
         }
     }
 
     if (options.issuer) {
-        let iss = payload.iss;
-        if (iss !== options.issuer) {
+        if (issuer !== options.issuer) {
             return false;
         }
     }
