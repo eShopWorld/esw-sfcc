@@ -250,7 +250,7 @@ const getEswCalculationHelper = {
             } else if (request.httpCookies && !empty(request.httpCookies['esw.currency'])) {
                 shopperCurrency = request.httpCookies['esw.currency'].value;
             } else if (!empty(localizeObj)) {
-                shopperCurrency = localizeObj.localizeCountryObj.currencyCode;
+                shopperCurrency = localizeObj.currencyCode || localizeObj.localizeCountryObj.currencyCode;
             }
             if (empty(shopperCurrency)) {
                 shopperCurrency = eswHelper.applyDefaultCurrencyForCountry();

@@ -6,7 +6,13 @@
         <password encrypted="true" encryption-type="common.export"></password>
     </service-credential>
 
-    <service-credential service-credential-id="ESWCatalogAPICrendentials">
+    <service-credential service-credential-id="ESWCatalogAPICredentials">
+        <url></url>
+        <user-id/>
+        <password encrypted="true" encryption-type="common.export"></password>
+    </service-credential>
+
+    <service-credential service-credential-id="EswBasicAuthCredentials">
         <url></url>
         <user-id/>
         <password encrypted="true" encryption-type="common.export"></password>
@@ -86,9 +92,9 @@
 
     <service-profile service-profile-id="ESWSFTPProfile">
         <timeout-millis>120000</timeout-millis>
-        <rate-limit-enabled>false</rate-limit-enabled>
-        <rate-limit-calls>0</rate-limit-calls>
-        <rate-limit-millis>0</rate-limit-millis>
+        <rate-limit-enabled>true</rate-limit-enabled>
+        <rate-limit-calls>10</rate-limit-calls>
+        <rate-limit-millis>1000</rate-limit-millis>
         <cb-enabled>true</cb-enabled>
         <cb-calls>20</cb-calls>
         <cb-millis>30000</cb-millis>
@@ -96,9 +102,9 @@
 
     <service-profile service-profile-id="EswServiceProfile">
         <timeout-millis>15000</timeout-millis>
-        <rate-limit-enabled>false</rate-limit-enabled>
-        <rate-limit-calls>0</rate-limit-calls>
-        <rate-limit-millis>0</rate-limit-millis>
+        <rate-limit-enabled>true</rate-limit-enabled>
+        <rate-limit-calls>10</rate-limit-calls>
+        <rate-limit-millis>1000</rate-limit-millis>
         <cb-enabled>true</cb-enabled>
         <cb-calls>10</cb-calls>
         <cb-millis>60000</cb-millis>
@@ -173,6 +179,17 @@
         <cb-calls>5</cb-calls>
         <cb-millis>60000</cb-millis>
     </service-profile>
+
+    <service service-id="EswBasicAuthService">
+        <service-type>HTTP</service-type>
+        <enabled>true</enabled>
+        <log-prefix/>
+        <comm-log-enabled>false</comm-log-enabled>
+        <force-prd-enabled>true</force-prd-enabled>
+        <mock-mode-enabled>false</mock-mode-enabled>
+        <profile-id>EswServiceProfile</profile-id>
+        <credential-id>EswBasicAuthCredentials</credential-id>
+    </service>
 
     <service service-id="EswOAuthService">
         <service-type>HTTPForm</service-type>
@@ -259,7 +276,7 @@
         <force-prd-enabled>true</force-prd-enabled>
         <mock-mode-enabled>false</mock-mode-enabled>
         <profile-id>EswServiceProfile</profile-id>
-        <credential-id>ESWCatalogAPICrendentials</credential-id>
+        <credential-id>ESWCatalogAPICredentials</credential-id>
     </service>
 
     <service service-id="EswGetAsnPackage">

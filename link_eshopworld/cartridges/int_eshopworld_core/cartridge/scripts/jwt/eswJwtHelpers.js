@@ -1,5 +1,6 @@
 const Transaction = require('dw/system/Transaction');
 const CustomObjectMgr = require('dw/object/CustomObjectMgr');
+const Logger = require('dw/system/Logger');
 
 const eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
 const sign = require('*/cartridge/scripts/jwt/sign.js');
@@ -14,17 +15,86 @@ const decode = require('*/cartridge/scripts/jwt/decode.js');
  */
 const getJwksFromEsw = function () {
     let publickeys = eswHelper.fetchJwksFromEsw();
-    if (!empty(publickeys) && publickeys.length > 0) {
-        let co = eswHelper.getCustomObjectDetails('ESW_JWKS', 'ESW_JWKS');
-        Transaction.wrap(function () {
-            if (co) {
-                CustomObjectMgr.remove(co);
-            }
-            co = CustomObjectMgr.createCustomObject('ESW_JWKS', 'ESW_JWKS');
-            co.custom.validationKeys = JSON.stringify(publickeys);
-        });
+    if (Array.isArray(publickeys) && publickeys.length > 0) {
+        try {
+            let co = eswHelper.getCustomObjectDetails('ESW_JWKS', 'ESW_JWKS');
+            Transaction.wrap(function () {
+                if (co) {
+                    CustomObjectMgr.remove(co);
+                }
+                co = CustomObjectMgr.createCustomObject('ESW_JWKS', 'ESW_JWKS');
+                co.custom.validationKeys = JSON.stringify(publickeys);
+            });
+        } catch (error) {
+            Logger.getLogger('EShopWorld', 'EswJWT').error('Unable to store ESW JWKS: {0}', String(error));
+        }
     }
     return publickeys;
+};
+
+const getValidationKeys = function (jwksCo) {
+    if (jwksCo === null || typeof jwksCo !== 'object') {
+        return null;
+    }
+    let custom = jwksCo.custom;
+    if (custom === null || typeof custom !== 'object') {
+        return null;
+    }
+    return custom.validationKeys || null;
+};
+
+const getCachedJwks = function () {
+    let jwksCo = null;
+    try {
+        jwksCo = eswHelper.getCustomObjectDetails('ESW_JWKS', 'ESW_JWKS');
+    } catch (error) {
+        Logger.getLogger('EShopWorld', 'EswJWT').error('Unable to read ESW JWKS: {0}', String(error));
+    }
+
+    let jwks = getValidationKeys(jwksCo);
+    if (!jwks) {
+        return { keys: getJwksFromEsw(), renewed: true };
+    }
+
+    try {
+        jwks = JSON.parse(jwks);
+    } catch (error) {
+        jwks = null;
+    }
+    if (!jwks) {
+        return { keys: getJwksFromEsw(), renewed: true };
+    }
+
+    return { keys: jwks, renewed: false };
+};
+
+const findValidationKey = function (jwks, kid) {
+    if (!Array.isArray(jwks)) {
+        return null;
+    }
+    return jwks.find(function (jwk) {
+        if (!jwk) {
+            return false;
+        }
+        return jwk.kty === 'RSA' && jwk.n && jwk.e && jwk.kid === kid;
+    });
+};
+
+const getExpectedIssuer = function () {
+    let jwksServiceUrl;
+    try {
+        let eswCoreServices = require('*/cartridge/scripts/services/EswCoreService').getEswServices();
+        jwksServiceUrl = eswCoreServices.getJwksFromEswService().getURL();
+    } catch (error) {
+        Logger.getLogger('EShopWorld', 'EswJWT').error('Unable to resolve ESW JWKS URL: {0}', String(error));
+        return null;
+    }
+
+    if (typeof jwksServiceUrl !== 'string') {
+        return null;
+    }
+    let issuer = jwksServiceUrl.replace(/\/.well-known\/openid-configuration\/jwks\/?$/, '');
+    return issuer && issuer !== jwksServiceUrl ? issuer : null;
 };
 
 /**
@@ -34,41 +104,37 @@ const getJwksFromEsw = function () {
  * @returns {Object} An object with validation results, where the key is `validated1` and the value is a boolean indicating whether the JWT is valid.
  */
 const isValidJwt = function (jwtRecieved) {
-    if (empty(jwtRecieved)) {
+    if (typeof jwtRecieved !== 'string' || !jwtRecieved) {
         return false;
     }
     let jwt = jwtRecieved.replace(/^Bearer\s+/i, '');
-    let isJwksRecentlyRenewed = false;
-    let jwksCo = eswHelper.getCustomObjectDetails('ESW_JWKS', 'ESW_JWKS');
-    let jwks = jwksCo.custom.validationKeys;
-    if (empty(jwks)) {
-        isJwksRecentlyRenewed = true;
-        jwks = getJwksFromEsw();
-    } else {
-        jwks = JSON.parse(jwks);
-    }
+    let jwksCache = getCachedJwks();
+    let jwks = jwksCache.keys;
     let decodedToken = decode.decodeJWT(jwt);
-    if (empty(decodedToken)) {
+    if (!decodedToken || !Array.isArray(jwks)) {
         return false;
     }
-    let keyToValidate = jwks.find(function (jwk) {
-        return jwk.kid === decodedToken.header.kid;
-    });
+    let keyToValidate = findValidationKey(jwks, decodedToken.header.kid);
     // If JWT kid is not matched and keys are not renewed recently, then fetch the keys again
-    if (empty(keyToValidate) && !isJwksRecentlyRenewed) {
+    if (!keyToValidate && !jwksCache.renewed) {
         jwks = getJwksFromEsw();
+        keyToValidate = findValidationKey(jwks, decodedToken.header.kid);
     }
-    // get key to validate again
-    keyToValidate = jwks.find(function (jwk) {
-        return jwk.kid === decodedToken.header.kid;
-    });
-    if (empty(keyToValidate)) {
+    if (!keyToValidate) {
         // No matching key found
         return false;
     }
-    let options = {};
-    options.publicKeyOrSecret = function () {
-        return keyToValidate;
+    let issuer = getExpectedIssuer();
+    if (!issuer) {
+        return false;
+    }
+    let audience = issuer + '/resources';
+    let options = {
+        issuer: issuer,
+        audience: audience,
+        publicKeyOrSecret: function () {
+            return keyToValidate;
+        }
     };
     return verify.verifyJWT(jwt, options);
 };

@@ -1,13 +1,14 @@
 {
   "name": "EShopWorld",
-  "version": "26.4.0",
+  "version": "26.5.0",
   "description": "New Overlay Cartridge",
   "main": "index.js",
   "engines": {
     "node": ">=4.0"
   },
   "scripts": {
-    "test": "sgmf-scripts --test test/unit/**/*spec.js",
+    "test": "sgmf-scripts --test \"test/unit/**/*spec.js\"",
+    "test:cartridges": "mocha 'cartridges/int_eshopworld_core/test/unit/**/*.spec.js' 'cartridges/int_eshopworld_headless/test/unit/**/*.spec.js'",
     "test:unit:allure": "mocha --reporter allure-mocha --reporter-options targetDir=allure-results test/unit/**/*spec.js",
     "test:integration": "sgmf-scripts --integration ../link_eshopworld/test/integration/**/*.js",
     "test:all": "npm run test && npm run test:integration",
@@ -19,12 +20,23 @@
     "lint": "npm run lint:css && npm run lint:js",
     "lint:css": "sgmf-scripts --lint css",
     "lint:js": "sgmf-scripts --lint js",
-    "uploadCartridge": "sgmf-scripts --uploadCartridge int_eshopworld_sfra && sgmf-scripts --uploadCartridge modules",
     "watch": "sgmf-scripts --watch",
     "validate": "npm run lint && npm run test",
-    "cover": " nyc --reporter=html --reporter=lcov --reporter=text-summary --reporter=cobertura sgmf-scripts --cover 'test/unit/**/*.js'",
+    "cover": "nyc --reporter=html --reporter=lcov --reporter=text-summary --reporter=cobertura mocha \"test/unit/**/*.js\"",
     "cover:report": "npm run cover report",
-    "test:logs": "cd test/logs && node index.js"
+    "test:logs": "cd test/logs && node index.js",
+    "preupload": "node deployments/scripts/uploadCartridges.js",
+    "uploadCartridge": "npm run preupload int_eshopworld_sfra",
+    "uploadCartridge:sfra": "npm run preupload int_eshopworld_sfra int_eshopworld_core bm_eshopworld_core",
+    "uploadCartridge:sfra:headless": "npm run preupload int_eshopworld_headless int_eshopworld_core bm_eshopworld_core",
+    "uploadCartridge:sg": "npm run preupload int_eshopworld_controllers int_eshopworld_core bm_eshopworld_core",
+    "uploadCartridge:sg:headless": "npm run preupload int_eshopworld_headless int_eshopworld_controllers int_eshopworld_core bm_eshopworld_core",
+    "uploadCartridge:pwa": "npm run preupload int_eshopworld_pwa int_eshopworld_core bm_eshopworld_core",
+    "uploadCartridge:sg:spark": "npm run preupload int_eshopworld_controllers int_eshopworld_spark int_eshopworld_core bm_eshopworld_core",
+    "uploadCartridge:sfra:spark": "npm run preupload int_eshopworld_sfra int_eshopworld_spark int_eshopworld_core bm_eshopworld_core",
+    "import:metadata:sfra": "node deployments/scripts/eswImportMetadata.js sfra",
+    "import:metadata:sg": "node deployments/scripts/eswImportMetadata.js sg",
+    "esw:setup:cartridge": "node deployments/scripts/eswAutoConfigurator.js"
   },
   "repository": {
     "type": "git",
@@ -40,6 +52,7 @@
     "@wdio/selenium-standalone-service": "^7.31.1",
     "allure-commandline": "^2.13.0",
     "allure-mocha": "^3.4.5",
+    "archiver": "^5.3.2",
     "axios": "^1.7.7",
     "babel-eslint": "^8.2.6",
     "babel-loader": "^8.0.6",
@@ -77,6 +90,7 @@
     "sass-lint": "^1.13.1",
     "sass-loader": "^13.3.2",
     "selenium-standalone": "^9.5.0",
+    "semver": "^7.7.3",
     "sgmf-scripts": "^3.0.0",
     "shelljs": "^0.8.5",
     "should": "^13.2.3",
@@ -101,6 +115,7 @@
     "font-awesome": "^4.7.0",
     "form-data": "^4.0.1",
     "jquery": "^3.5.1",
+    "sfcc-ci": "^2.12.0",
     "sgmf-scripts": "^3.0.0"
   },
   "browserslist": [

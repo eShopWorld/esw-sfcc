@@ -38,7 +38,7 @@ server.post('EswEmbeddedCheckoutNotify', function (req, res, next) {
     let currentBasketData = null;
     let eswCoreApiHelper = require('*/cartridge/scripts/helper/eswCoreApiHelper');
 
-    if (eswHelper.getBasicAuthEnabled() && !request.httpHeaders.authorization.equals('Basic ' + eswHelper.encodeBasicAuth())) {
+    if (!eswHelper.isValidEswAuthorization()) {
         response.setStatus(401);
         logger.error('ESW Order Confirmation Error: Basic Authentication Token did not match');
     } else {

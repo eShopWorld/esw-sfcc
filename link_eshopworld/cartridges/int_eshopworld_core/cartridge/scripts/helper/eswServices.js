@@ -172,7 +172,6 @@ if (empty(bmServiceUrl) || bmServiceUrl.indexOf('No service ') === 0) {
     return serviceUrl;
 }
 
-// TODO: Remove this function after testing
 /**
  * Logs all ESW service URLs for debugging purposes.
  */

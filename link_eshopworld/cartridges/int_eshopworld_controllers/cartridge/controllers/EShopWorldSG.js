@@ -1,7 +1,6 @@
 /* eslint-disable consistent-return */
 /* eslint-disable array-callback-return */
 /* eslint-disable no-loop-func */
-/* eslint-disable no-restricted-syntax */
 /* eslint-disable guard-for-in */
 'use strict';
 
@@ -316,9 +315,13 @@ function preOrderRequest() {
  * @returns {Object} - result
  */
 function handlePreOrderRequestV2() {
-    let eswCoreService = require('*/cartridge/scripts/services/EswCoreService').getEswServices(),
+    const eswCoreServiceModule = require('*/cartridge/scripts/services/EswCoreService');
+    const eswServiceHelper = require('*/cartridge/scripts/helper/serviceHelper');
+    const Transaction = require('dw/system/Transaction');
+    const Currency = require('dw/util/Currency');
+
+    let eswCoreService = eswCoreServiceModule.getEswServices(),
         preorderServiceObj = eswCoreService.getPreorderServiceV2(),
-        eswServiceHelper = require('*/cartridge/scripts/helper/serviceHelper'),
         redirectPreference = eswHelper.getRedirect();
 
     if (redirectPreference.value !== 'Cart' && session.privacy.guestCheckout == null) {
@@ -332,11 +335,35 @@ function handlePreOrderRequestV2() {
     eswHelper.setOAuthToken();
 
     let cart = dw.order.BasketMgr.getCurrentOrNewBasket();
+    let country = eswHelper.getAvailableCountry();
+    let countryDetail = eswHelper.getSelectedCountryDetail(country);
+    let shopperCurrency = !empty(request.httpCookies['esw.currency']) ? request.httpCookies['esw.currency'].value : countryDetail.defaultCurrencyCode;
+    if (countryDetail.isFixedPriceModel) {
+        Transaction.wrap(function () {
+            eswHelper.overridePrice(country);
+            let overridePriceBooks = eswHelper.getOverridePriceBooks(country);
+            let overridePriceBookCurrency = !empty(overridePriceBooks)
+                ? eswHelper.getPriceBookCurrency(overridePriceBooks[0])
+                : null;
+            if (empty(overridePriceBookCurrency)) {
+                session.setCurrency(Currency.getCurrency(shopperCurrency));
+                cart.updateCurrency();
+            }
+            dw.system.HookMgr.callHook('dw.order.calculate', 'calculate', cart);
+        });
+    } else {
+        let shopperLocale = !empty(request.httpCookies['esw.LanguageIsoCode']) ? request.httpCookies['esw.LanguageIsoCode'].value : request.locale;
+        eswHelper.selectCountry(country, shopperCurrency, shopperLocale);
+        eswHelper.setAllAvailablePriceBooks();
+        eswHelper.setBaseCurrencyPriceBook(eswHelper.getBaseCurrencyPreference(country));
+    }
     if (empty(cart.defaultShipment.shippingMethod)) {
         eswServiceHelper.getApplicableDefaultShippingMethod(cart);
     }
 
-    let requestObj = eswServiceHelper.preparePreOrder();
+    let requestObj = countryDetail.isFixedPriceModel
+        ? eswServiceHelper.preparePreOrder()
+        : eswServiceHelper.preparePreOrder(null, country, shopperCurrency);
     requestObj.retailerCartId = eswServiceHelper.createOrder();
     if (eswHelper.isEswSelfHostedOcEnabled()) {
         let selfHostedOcMetadata = selfHostedOcHelper.getEswSelfhostedPreOrderMetadata(requestObj.retailerCartId);
@@ -496,10 +523,8 @@ function notify() {
         OrderMgr = require('dw/order/OrderMgr'),
         logger = require('dw/system/Logger'),
         Order = require('dw/order/Order'),
-        BasketMgr = require('dw/order/BasketMgr'),
-        pricingHelper = require('*/cartridge/scripts/helper/eswPricingHelper').eswPricingHelper,
         responseJSON = {};
-    if (eswHelper.getBasicAuthEnabled() && !request.httpHeaders.authorization.equals('Basic ' + eswHelper.encodeBasicAuth())) {
+    if (!eswHelper.isValidEswAuthorization()) {
         response.setStatus(401);
         logger.error('ESW Order Confirmation Error: Basic Authentication Token did not match');
     } else {
@@ -516,11 +541,12 @@ function notify() {
             let ocHelper = require('*/cartridge/scripts/helper/orderConfirmationHelper').getEswOcHelper(),
                 shopperCurrency = ('checkoutTotal' in obj) ? obj.checkoutTotal.shopper.currency : obj.shopperCurrencyPaymentAmount.substring(0, 3),
                 totalCheckoutAmount = ('checkoutTotal' in obj) ? obj.checkoutTotal.shopper.amount : obj.shopperCurrencyPaymentAmount.substring(3),
-                paymentCardBrand = ('paymentDetails' in obj) ? obj.paymentDetails.methodCardBrand : obj.paymentMethodCardBrand,
-                basket = BasketMgr.getCurrentOrNewBasket();
+                paymentCardBrand = ('paymentDetails' in obj) ? obj.paymentDetails.methodCardBrand : obj.paymentMethodCardBrand;
             // Set Override Price Books
             try {
-                pricingHelper.setOverridePriceBooks(obj.deliveryCountryIso, shopperCurrency, basket, true);
+                if (!eswHelper.overridePrice(obj.deliveryCountryIso)) {
+                    ocHelper.setOverridePriceBooks(obj.deliveryCountryIso, shopperCurrency);
+                }
             } catch (e) {
                 ocHelper.setOverridePriceBooks(obj.deliveryCountryIso, shopperCurrency);
             }
@@ -569,9 +595,9 @@ function notify() {
                                 }
                             });
                             if ('lineItems' in obj) { // OC response v3.0
-                                ocHelper.updateEswOrderItemAttributesV3(obj, order.productLineItems[lineItem], cartItem);
+                                ocHelper.updateEswOrderItemAttributesV3(obj, order.productLineItems[lineItem], cartItem, order);
                             } else { // OC response v2.0
-                                ocHelper.updateEswOrderItemAttributesV2(obj, order.productLineItems[lineItem], cartItem);
+                                ocHelper.updateEswOrderItemAttributesV2(obj, order.productLineItems[lineItem], cartItem, order);
                             }
                         }
                         if ('lineItems' in obj) { // OC response v3.0
@@ -584,6 +610,8 @@ function notify() {
                     ocHelper.updateEswPaymentAttributes(order, totalCheckoutAmount, paymentCardBrand);
                     // Update SFCC promotion price upon order confirmation
                     ocHelper.updateSfccPromotionPriceUponOrderConfirmation(order);
+
+                    eswHelper.updateFixedPriceOrder(order, obj);
 
                     OrderMgr.placeOrder(order);
 
@@ -630,7 +658,7 @@ function eswEmbeddedCheckoutNotify() {
     let preorderServiceObj = eswCoreService.getSFCCOcapi();
     let currentBasketData = null;
 
-    if (eswHelper.getBasicAuthEnabled() && !request.httpHeaders.authorization.equals('Basic ' + eswHelper.encodeBasicAuth())) {
+    if (!eswHelper.isValidEswAuthorization()) {
         response.setStatus(401);
         logger.error('ESW Order Confirmation Error: Basic Authentication Token did not match');
     } else {

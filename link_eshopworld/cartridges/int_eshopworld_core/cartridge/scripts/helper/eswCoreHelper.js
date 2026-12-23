@@ -16,7 +16,7 @@ const ContentMgr = require('dw/content/ContentMgr');
 const eswPricingHelper = require('*/cartridge/scripts/helper/eswPricingHelper').eswPricingHelper;
 const eswCoreService = require('*/cartridge/scripts/services/EswCoreService').getEswServices();
 const Constants = require('*/cartridge/scripts/util/Constants');
-
+const Currency = require('dw/util/Currency');
 /**
  * Returns a random integer from 0 (inclusive) to max (exclusive)
  * @param {number} max - upper bound
@@ -25,6 +25,14 @@ const Constants = require('*/cartridge/scripts/util/Constants');
 function randomIndex(max) {
     const SecureRandom = require('dw/crypto/SecureRandom');
     return new SecureRandom().nextInt(max);
+}
+
+function isSfNextArchitecture() {
+    const responseMapping = Site.getCustomPreferenceValue('eswHeadlessResponseMapping');
+    if (responseMapping === null || typeof responseMapping === 'undefined') {
+        return false;
+    }
+    return responseMapping.getValue().toLowerCase() === Constants.SFNEXT_MAPPING_MODE;
 }
 
 const getEswHelper = {
@@ -50,10 +58,14 @@ const getEswHelper = {
         return Site.getCustomPreferenceValue('eswCatalogFeedTimeStamp');
     },
     isEnabledMultiOrigin: function () {
-        return this.getEShopWorldModuleEnabled() && Site.getCustomPreferenceValue('eswMultiOriginEnabled');
+        return this.getEShopWorldModuleEnabled()
+            && Site.getCustomPreferenceValue('eswMultiOriginEnabled')
+            && !isSfNextArchitecture();
     },
     isEswSelfHostedOcEnabled: function () {
-        return this.getEShopWorldModuleEnabled() && Site.getCustomPreferenceValue('isEswSelfHostedOcEnabled');
+        return this.getEShopWorldModuleEnabled()
+            && Site.getCustomPreferenceValue('isEswSelfHostedOcEnabled') === true
+            && !isSfNextArchitecture();
     },
     getEswSelfhostedOcPageUrlPref: function () {
         return Site.getCustomPreferenceValue('eswSelfhostedOcPageUrl');
@@ -72,7 +84,7 @@ const getEswHelper = {
             // if cartridge is not inculded then gracefully return false from the function
             result = false;
         }
-        return this.getEShopWorldModuleEnabled() && result;
+        return this.getEShopWorldModuleEnabled() && result && !isSfNextArchitecture();
     },
     isEswEnabledSparkPricingConversion: function () {
         try{
@@ -253,17 +265,38 @@ const getEswHelper = {
     getReturnProhibitionEnabled: function () {
         return Site.getCustomPreferenceValue('eswEnableReturnProhibition');
     },
+    /**
+     * Returns the credential configured on the given service
+     * @param {string} serviceName - service ID as defined in Business Manager
+     * @returns {dw.svc.ServiceCredential|null} - service credential or null
+     */
+    getServiceCredential: function (serviceName) {
+        if (empty(serviceName)) {
+            return null;
+        }
+        try {
+            const LocalServiceRegistry = require('dw/svc/LocalServiceRegistry');
+            return LocalServiceRegistry.createService(serviceName, {}).getConfiguration().getCredential();
+        } catch (e) {
+            logger.error('Unable to read credential for service {0}: {1}', serviceName, e.message);
+            return null;
+        }
+    },
     getBasicAuthUser: function () {
-        return Site.getCustomPreferenceValue('eswBasicAuthUser') || '';
+        const credential = this.getServiceCredential('EswBasicAuthService');
+        return (credential && credential.getUser()) || '';
     },
     getBasicAuthPassword: function () {
-        return Site.getCustomPreferenceValue('eswBasicAuthPassword') || '';
+        const credential = this.getServiceCredential('EswBasicAuthService');
+        return (credential && credential.getPassword()) || '';
     },
     getClientID: function () {
-        return Site.getCustomPreferenceValue('eswClientID');
+        const credential = this.getServiceCredential('EswOAuthService');
+        return (credential && credential.getUser()) || '';
     },
     getClientSecret: function () {
-        return Site.getCustomPreferenceValue('eswClientSecret');
+        const credential = this.getServiceCredential('EswOAuthService');
+        return (credential && credential.getPassword()) || '';
     },
     getOcapiClientID: function () {
         return Site.getCustomPreferenceValue('eswOcapiClientId');
@@ -388,7 +421,8 @@ const getEswHelper = {
         return Site.getCustomPreferenceValue('eswPriceFeedInstance').value.toString();
     },
     getProductionClientSecret: function () {
-        return Site.getCustomPreferenceValue('eswProductionClientSecret');
+        const credential = this.getServiceCredential('EswPriceFeedService');
+        return (credential && credential.getPassword()) || '';
     },
     getCheckoutServiceName: function () {
         return Site.getCustomPreferenceValue('eswCheckoutServiceName');
@@ -420,8 +454,11 @@ const getEswHelper = {
     isEswRoundingsEnabled: function () {
         return Site.getCustomPreferenceValue('eswEnableRoundings');
     },
+    getHeadlessResponseMapping: function () {
+        return Site.getCustomPreferenceValue('eswHeadlessResponseMapping').getValue().toLowerCase();
+    },
     isCheckoutRegisterationEnabled: function () {
-        return Site.getCustomPreferenceValue('eswEnablePostOcRegistration');
+        return Site.getCustomPreferenceValue('eswEnablePostOcRegistration') && !isSfNextArchitecture();
     },
     getLocalizedPricingCountries: function () {
         return Site.getCustomPreferenceValue('eswLocalizedPricingCountries');
@@ -1173,9 +1210,10 @@ const getEswHelper = {
     },
     /*
      * Function that is used to set the pricebook and update session currency
+     * Supports (currencyCode) and (req, currencyCode).
      */
     setBaseCurrencyPriceBook: function (currencyCode) {
-        let Currency = require('dw/util/Currency');
+        currencyCode = arguments.length === 2 ? arguments[1] : currencyCode;
         try {
             let Cart = require('*/cartridge/scripts/models/CartModel'),
                 currency = Currency.getCurrency(currencyCode);
@@ -1417,11 +1455,18 @@ const getEswHelper = {
      * Function to encode base authentication user and password
      */
     encodeBasicAuth: function () {
-        let StringUtils = require('dw/util/StringUtils'),
-            user = this.getBasicAuthUser(),
-            password = this.getBasicAuthPassword(),
-            concatenatedString = user.concat(':').concat(password);
-        return StringUtils.encodeBase64(concatenatedString);
+        let user;
+        let password;
+        try {
+            user = this.getBasicAuthUser();
+            password = this.getBasicAuthPassword();
+        } catch (error) {
+            return null;
+        }
+        if (empty(user) || empty(password) || !String(user).trim() || !String(password).trim()) {
+            return null;
+        }
+        return require('dw/util/StringUtils').encodeBase64(user + ':' + password);
     },
     getUnitPriceCost: function (lineItem) {
         let shopperCurrency;
@@ -2083,6 +2128,17 @@ const getEswHelper = {
          * @return {string} - syncID
          */
     getPricingSynchronizationId: function () {
+        if (this.isEswEnabledSparkPricingConversion()) {
+            let ltiCookie = request.httpCookies['ESW_LTI'];
+            if (empty(ltiCookie) || empty(ltiCookie.value)) {
+                return null;
+            }
+            try {
+                return JSON.parse(decodeURIComponent(ltiCookie.value)).pricingSyncId || null;
+            } catch (e) {
+                return null;
+            }
+        }
         let PAData = this.getPricingAdvisorData(),
             country = request.httpCookies['esw.location'],
             countryAdjustments = PAData.countryAdjustment,
@@ -2170,13 +2226,14 @@ const getEswHelper = {
      */
     handleWebHooks: function (reqBody, requestType) {
         const eswOrderProcessHelper = require('*/cartridge/scripts/helper/eswOrderProcessHelper');
+        const eswLogHelper = require('*/cartridge/scripts/helper/eswLogHelper');
         let obj = reqBody,
             responseJSON = {};
+        this.eswInfoLogger('ProcessWebhook', eswLogHelper.sanitizeLogMessage(reqBody));
         if (!this.isValidEswAuthorization()) {
             response.setStatus(401);
             logger.error('ESW Process Webhooks Check Error: Basic Authentication Token did not match OR requestType not Available in request Headers');
         } else {
-            this.eswInfoLogger('ProcessWebhook Log [' + requestType + ']', JSON.stringify(reqBody));
             try {
                 if (obj && 'Request' in obj && !empty(obj.Request) && (requestType === Constants.ESW_LINE_ITEM_APPEASEMENT_SUCCEEDED_EVENT || requestType === Constants.ESW_ORDER_APPEASEMENT_SUCCEEDED_EVENT)) {
                     responseJSON = eswOrderProcessHelper.markOrderAppeasement(obj);
@@ -2190,8 +2247,8 @@ const getEswHelper = {
                     responseJSON = eswOrderProcessHelper.handlePostOrderOrderHook(obj);
                 }
             } catch (error) {
-                logger.error('Error while processing order web Hook {0} {1}', error.message, error.stack);
-                this.eswInfoLogger('WebHooks processing encountered an error', '', error.message, error.stack);
+                logger.error('Error while processing order web Hook');
+                this.eswInfoLogger('WebHooks processing encountered an error', eswLogHelper.sanitizeLogMessage(reqBody));
             }
         }
         return responseJSON;
@@ -2280,6 +2337,7 @@ const getEswHelper = {
             if (!this.isValidEswAuthorization()) {
                 response.setStatus(401);
                 logger.error('ESW Inventory Check Error: Authentication Token did not match');
+                inventoryAvailable = false;
             } else {
                 let OrderMgr = require('dw/order/OrderMgr'),
                     ocHelper = require('*/cartridge/scripts/helper/orderConfirmationHelper').getEswOcHelper(),
@@ -2678,7 +2736,7 @@ const getEswHelper = {
                 let pisInfo = pis.next().paymentTransaction;
                 if (pisInfo && pisInfo.custom && 'eswPaymentMethodCardBrand' in pisInfo.custom) {
                     splitPaymentInfo.push({
-                        eswPaymentAmount: pisInfo.custom.eswPaymentMethodCardBrand !== 'GiftCertificate' && 'eswPaymentAmount' in pisInfo.custom ? formatMoney(new dw.value.Money(pisInfo.custom.eswPaymentAmount, order.custom.eswShopperCurrencyCode)) : formatMoney(new dw.value.Money(pisInfo.amount.value, order.custom.eswShopperCurrencyCode)),
+                        eswPaymentAmount: pisInfo.custom.eswPaymentMethodCardBrand !== 'GiftCertificate' && 'eswPaymentAmount' in pisInfo.custom ? formatMoney(new dw.value.Money(pisInfo.custom.eswPaymentAmount, ocHelper.getEswOrderAttribute(order, 'eswShopperCurrencyCode', '', true))) : formatMoney(new dw.value.Money(pisInfo.amount.value, ocHelper.getEswOrderAttribute(order, 'eswShopperCurrencyCode', '', true))),
                         eswPaymentMethodCardBrand: pisInfo.custom.eswPaymentMethodCardBrand
                     });
                 }
@@ -2996,28 +3054,39 @@ const getEswHelper = {
     },
     /**
      * Checks if the ESW (eShopWorld) authorization is valid.
-     * It first check Basic Auth, if its not valid then it will check jwt
-     *
+     * Accepts a valid ESW JWT or, when enabled, matching Basic Auth credentials.
      * @param {string} jwt - The jwt string.
      * @returns {boolean} True if the authorization is valid, false otherwise.
      */
     isValidEswAuthorization: function () {
         const eswJwtHelper = require('*/cartridge/scripts/jwt/eswJwtHelpers');
         let jwt = request.httpHeaders.get('esw-authorization');
-        let isValidAuth = false;
-        // Request is valid if basic auth is NOT enabled and jwt is empty
-        if (!this.getBasicAuthEnabled() && empty(jwt)) {
-            isValidAuth = true;
+        if (empty(jwt)) {
+            jwt = request.httpHeaders.get('c_esw-authorization');
         }
-        // Validate request using JWKs if isValidAuth is false and jwt is not empty
-        if (!isValidAuth && !empty(jwt)) {
-            isValidAuth = eswJwtHelper.isValidJwt(jwt);
+        let isValidJwt = !empty(jwt) && eswJwtHelper.isValidJwt(jwt);
+        if (isValidJwt) {
+            return true;
         }
-        // Validate request using basic auth if isValidAuth is false and basic auth is enabled
-        if (!isValidAuth && this.getBasicAuthEnabled()) {
-            isValidAuth = request.httpHeaders.authorization.equals('Basic ' + this.encodeBasicAuth());
+        if (this.getBasicAuthEnabled()) {
+            let authorization = request.httpHeaders.get('authorization');
+            if (empty(authorization)) {
+                authorization = request.httpHeaders.get('c_authorization');
+            }
+            let encodedCredentials = this.encodeBasicAuth();
+            if (empty(authorization) || empty(encodedCredentials)) {
+                return false;
+            }
+            let expectedAuthorization = 'Basic ' + encodedCredentials;
+            let actualAuthorization = String(authorization);
+            let difference = actualAuthorization.length ^ expectedAuthorization.length;
+            const length = Math.max(actualAuthorization.length, expectedAuthorization.length);
+            for (let index = 0; index < length; index++) {
+                difference |= actualAuthorization.charCodeAt(index) ^ expectedAuthorization.charCodeAt(index);
+            }
+            return difference === 0;
         }
-        return isValidAuth;
+        return false;
     },
     /* Generate address name based on the full address object
     * @param {dw.order.OrderAddress} address - Object that contains shipping address
@@ -3027,9 +3096,9 @@ const getEswHelper = {
         return [(address.address1 || ''), (address.city || ''), (address.postalCode || '')].join(' - ');
     },
     /**
- * Return the countries configs
- * @returns {Array} - array of countries
- */
+     * Return the countries configs
+     * @returns {Array} - array of countries
+     */
     getCountriesConfigurations: function () {
         try {
             let allCountriesCO = this.queryAllCustomObjects('ESW_COUNTRIES', '', 'custom.name asc'),
@@ -3233,7 +3302,7 @@ const getEswHelper = {
             let currency,
                 isFixedPriceModel;
             if (!empty(selectedCountryDetail)) {
-                currency = require('dw/util/Currency').getCurrency(selectedCountryDetail.defaultCurrencyCode);
+                currency = Currency.getCurrency(selectedCountryDetail.defaultCurrencyCode);
                 isFixedPriceModel = selectedCountryDetail.isFixedPriceModel;
             } else {
                 let shopperCurrency;
@@ -3242,7 +3311,7 @@ const getEswHelper = {
                 }
                 let currencyCode = !empty(shopperCurrency) ? shopperCurrency : request.httpCookies['esw.currency'].value;
                 let locationCode = request.httpCookies['esw.location'].value;
-                currency = require('dw/util/Currency').getCurrency(currencyCode);
+                currency = Currency.getCurrency(currencyCode);
                 isFixedPriceModel = this.getSelectedCountryDetail(locationCode).isFixedPriceModel;
             }
 
@@ -3281,7 +3350,6 @@ const getEswHelper = {
      */
     updateShopperBasketCurrency: function (selectedCountryDetail, basket) {
         try {
-            let Currency = require('dw/util/Currency');
             if (selectedCountryDetail && selectedCountryDetail.defaultCurrencyCode &&
                 session.currency.currencyCode !== selectedCountryDetail.defaultCurrencyCode
             ) {
@@ -3797,7 +3865,6 @@ const getEswHelper = {
     },
     /**
      * Checks the basket for restricted products and sets session/error message if found.
-     *
      * Iterates through all product line items in the basket and checks if any product is restricted
      * using the isProductRestricted method. If a restricted product is found, sets privacy variables
      * (eswProductRestricted, restrictedProductID).
@@ -3998,6 +4065,11 @@ const getEswHelper = {
      */
     getHeadlessLocale: function(request) {
         let locale = null;
+        // c_country header is forwarded by SCAPI and takes highest priority
+        let eswCountryHeader = request.httpHeaders.get('c_country');
+        if (!empty(eswCountryHeader)) {
+            return eswCountryHeader;
+        }
         // First, try to get from query parameters
         let httpParams = request.httpParameterMap;
         // Check for headless architecture (country-code parameter)
@@ -4033,7 +4105,7 @@ const getEswHelper = {
     },
     /**
      * verify if session customer authorized to access order
-     * @param {object} order - order
+     * @param {object} order - dw.order object
      * @returns {boolean} - authorized
      */
     isCustomerAuthorizedToAccessOrder: function(order) {
@@ -4071,6 +4143,31 @@ const getEswHelper = {
             }
         }
         return allDigital;
+    },
+    /**
+     * Extracts the base URL from a full URL string, including the protocol and trailing slash.
+     * @param {string} urlString - The full URL string to extract the base URL from.
+     * @returns {string} - The base URL including the protocol and trailing slash.
+     */
+    getBaseUrl: function (urlString) {
+        if (!urlString) {
+            return '';
+        }
+        
+        let protocolIndex = urlString.indexOf('://');
+        if (protocolIndex === -1) {
+            return '';
+        }
+
+        // Find the first slash after the "://"
+        let slashIndex = urlString.indexOf('/', protocolIndex + 3);
+        
+        if (slashIndex !== -1) {
+            return urlString.substring(0, slashIndex + 1);
+        }
+
+        // If there is no trailing slash (e.g. "https://domain.com")
+        return urlString + '/';
     }
 };
 module.exports = {

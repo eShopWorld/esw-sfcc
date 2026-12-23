@@ -6,6 +6,7 @@ const Money = require('dw/value').Money;
 const collections = require('*/cartridge/scripts/util/collections');
 const renderTemplateHelper = require('*/cartridge/scripts/renderTemplateHelper');
 const eswHelper = require('*/cartridge/scripts/helper/eswSFRAHelper');
+const ocHelper = require('*/cartridge/scripts/helper/orderConfirmationHelper').getEswOcHelper();
 /**
  * get the total price for the product line item
  * @param {dw.order.ProductLineItem} lineItem - API ProductLineItem instance
@@ -22,7 +23,15 @@ function getTotalPrice(lineItem) {
     if (lineItem.lineItemCtnr && Object.hasOwnProperty.call(lineItem.lineItemCtnr, 'orderNo')) {
         if (lineItem.lineItemCtnr.orderNo != null) {
             orderHistoryFlag = true;
-            eswShopperCurrencyCode = lineItem.lineItemCtnr.originalOrder.custom.eswShopperCurrencyCode;
+            let currencyObj = ocHelper.getEswOrderAttribute(lineItem.lineItemCtnr.originalOrder, 'checkoutTotal');
+            if (currencyObj && typeof currencyObj === 'object') {
+                eswShopperCurrencyCode = currencyObj.shopper.currency;
+            } else {
+                currencyObj = ocHelper.getEswOrderAttribute(lineItem.lineItemCtnr.originalOrder, 'shopperCurrencyPaymentAmount');
+                if (currencyObj) {
+                    eswShopperCurrencyCode = currencyObj.substring(0, 3);
+                }
+            }
         }
     }
     if (lineItem.priceAdjustments.getLength() > 0) {

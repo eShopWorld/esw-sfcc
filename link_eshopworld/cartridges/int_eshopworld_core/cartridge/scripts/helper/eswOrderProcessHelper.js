@@ -43,9 +43,10 @@ const eswOrderProcessHelper = {
                 finalFunctionResponse.ResponseText = 'Order Return successfuly';
             }
         } catch (e) {
-            logger.error('ESW Order Return Error: {0}', e.message);
-            logger.error('Order return payload: {0}', JSON.stringify(reqBodyJson));
-            eswCoreHelper.eswInfoLogger('Order return payload', JSON.stringify(reqBodyJson), e.message, e.stack);
+            const eswLogHelper = require('*/cartridge/scripts/helper/eswLogHelper');
+            const logSummary = eswLogHelper.sanitizeLogMessage(reqBodyJson);
+            logger.error('ESW Order Return Error: {0}', logSummary);
+            eswCoreHelper.eswInfoLogger('Order return payload', logSummary);
             return {
                 ResponseCode: '400',
                 ResponseText: 'Error: Internal Error'
@@ -83,7 +84,8 @@ const eswOrderProcessHelper = {
                 finalFunctionResponse.ResponseText = 'Order appeased successfuly';
             }
         } catch (e) {
-            eswCoreHelper.eswInfoLogger('ESW Order Appeasement Error', JSON.stringify(reqBodyJson), e.message, e.stack);
+            const eswLogHelper = require('*/cartridge/scripts/helper/eswLogHelper');
+            eswCoreHelper.eswInfoLogger('ESW Order Appeasement Error', eswLogHelper.sanitizeLogMessage(reqBodyJson));
             return {
                 ResponseCode: '400',
                 ResponseText: 'Error: Internal error'
@@ -130,8 +132,9 @@ const eswOrderProcessHelper = {
                 finalFunctionResponse.ResponseText = 'Order processed successfuly';
             }
         } catch (e) {
-            eswCoreHelper.eswInfoLogger('ESW Order Cancel Error', JSON.stringify(reqBodyJson), e.message, e.stack);
-            logger.error('ESW Order Cancel Error: {0}', e.message);
+            const eswLogHelper = require('*/cartridge/scripts/helper/eswLogHelper');
+            eswCoreHelper.eswInfoLogger('ESW Order Cancel Error', eswLogHelper.sanitizeLogMessage(reqBodyJson));
+            logger.error('ESW Order Cancel Error');
             return {
                 OrderNumber: reqBodyJson.Request.BrandOrderReference,
                 ResponseCode: '400',
@@ -171,8 +174,9 @@ const eswOrderProcessHelper = {
                 finalFunctionResponse.ResponseText = 'Successfully processed Konbini payment';
             }
         } catch (e) {
-            logger.error('ESW Order Konbini payment failed Error: {0}', e.message);
-            eswCoreHelper.eswInfoLogger('ESW Order Konbini payment failed Error', JSON.stringify(reqBodyJson), e.message, e.stack);
+            const eswLogHelper = require('*/cartridge/scripts/helper/eswLogHelper');
+            logger.error('ESW Order Konbini payment failed Error');
+            eswCoreHelper.eswInfoLogger('ESW Order Konbini payment failed Error', eswLogHelper.sanitizeLogMessage(reqBodyJson));
             return {
                 ResponseCode: '400',
                 ResponseText: 'Error: Internal error'
@@ -186,10 +190,11 @@ const eswOrderProcessHelper = {
      * @returns {boolean} - true if processed, false otherwise.
      */
     handlePostOrderOrderHook: function (webhookPayloadJson) {
+        const eswLogHelper = require('*/cartridge/scripts/helper/eswLogHelper');
         let result = false;
 
         if (!webhookPayloadJson || !webhookPayloadJson.Payment || !webhookPayloadJson.BrandOrderReference) {
-            eswCoreHelper.eswInfoLogger('Invalid webhook payload:', '', JSON.stringify(webhookPayloadJson), 'handlePostOrderOrderHook');
+            eswCoreHelper.eswInfoLogger('Invalid webhook payload', eswLogHelper.sanitizeLogMessage(webhookPayloadJson));
             return false;
         }
         try {
@@ -198,7 +203,7 @@ const eswOrderProcessHelper = {
             let order = OrderMgr.getOrder(orderId);
 
             if (!order) {
-                eswCoreHelper.eswInfoLogger('Order not found for BrandOrderReference: ' + orderId, 'handlePostOrderOrderHook');
+                eswCoreHelper.eswInfoLogger('Order not found for BrandOrderReference', eswLogHelper.sanitizeLogMessage(webhookPayloadJson));
                 return false;
             }
 
@@ -231,8 +236,7 @@ const eswOrderProcessHelper = {
                 result = isSettled;
             });
         } catch (e) {
-            eswCoreHelper.eswInfoLogger(e.message, 'handlePostOrderOrderHook');
-            eswCoreHelper.eswInfoLogger('PostOrder WebHook processing error', JSON.stringify(webhookPayloadJson), e.message, e.stack);
+            eswCoreHelper.eswInfoLogger('PostOrder WebHook processing error', eswLogHelper.sanitizeLogMessage(webhookPayloadJson));
         }
         return result;
     }

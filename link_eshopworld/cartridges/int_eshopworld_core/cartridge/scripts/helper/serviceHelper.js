@@ -230,6 +230,16 @@ function getCartItemsV2(order, shopperCountry, shopperCurrency) {
         localizeObj,
         conversionPrefs;
     let selectedCountryLocalizeObj;
+    let isScapiRequest = request.isSCAPI();
+    const eswCoreApiHelper = require('*/cartridge/scripts/helper/eswCoreApiHelper');
+    let responseMapping = null;
+    if (isScapiRequest) {
+        responseMapping = eswCoreApiHelper.headlessSiteMappingValue();
+    }
+    let isPwaOrSfNextScapiRequest = isScapiRequest && (
+        responseMapping === Constants.PWA_MAPPING_MODE ||
+        responseMapping === Constants.SFNEXT_MAPPING_MODE
+    );
     if (!empty(shopperCurrency)) {
         currencyCode = shopperCurrency;
     } else {
@@ -281,13 +291,14 @@ function getCartItemsV2(order, shopperCountry, shopperCurrency) {
             if (!empty(order) && priceAdjustment.appliedDiscount.type !== dw.campaign.Discount.TYPE_FIXED_PRICE) {
                 localizeObj.applyRoundingModel = 'false';
             }
-            if (priceAdjustment.appliedDiscount.type === 'FIXED_PRICE') {
+            if (priceAdjustment.appliedDiscount.type === 'FIXED_PRICE' && !isPwaOrSfNextScapiRequest) {
                 price = !empty(order) ? eswHelper.getMoneyObject(priceAdjustment.appliedDiscount.fixedPrice, false, false, false, selectedCountryLocalizeObj).value * item.quantity.value : eswHelper.getMoneyObject(priceAdjustment.appliedDiscount.fixedPrice, false, false).value * priceAdjustment.quantity;
                 if (priceAdjustment.quantity < item.quantity.value) {
                     price += (item.quantity.value - priceAdjustment.quantity) * eswHelper.getMoneyObject(item.basePrice.value, false, false).value;
                 }
             } else {
-                let adjustedUnitPrice = !empty(order) ? eswHelper.getMoneyObject(priceAdjustment.price, false, false, false, selectedCountryLocalizeObj).value : eswHelper.getMoneyObject(priceAdjustment.price, false, false, false).value;
+                let noRounding = isPwaOrSfNextScapiRequest && priceAdjustment.appliedDiscount.type === 'FIXED_PRICE';
+                let adjustedUnitPrice = !empty(order) ? eswHelper.getMoneyObject(priceAdjustment.price, false, false, noRounding, selectedCountryLocalizeObj).value : eswHelper.getMoneyObject(priceAdjustment.price, false, false, noRounding).value;
                 price -= (adjustedUnitPrice) * -1;
             }
             if (!empty(order)) {
@@ -375,7 +386,7 @@ function getCartDiscounts(cart, beforeDiscountParam, shopperCurrency, isExternal
         let discountValue;
         // skip priceadjustments and FXrates for threshold order level discounts only
         if (eachPriceAdjustment.custom && eachPriceAdjustment.custom.thresholdDiscountType === 'order') {
-            discountValue = empty(isExternalCall) ? eswHelper.getMoneyObject((eachPriceAdjustment.priceValue * -1), true, false, true).value : eswServiceHelperV3.getHeadlessCartDiscountamount(shopperCurrency, eachPriceAdjustment);
+            discountValue = empty(isExternalCall) ? eachPriceAdjustment.priceValue * -1 : eswServiceHelperV3.getHeadlessCartDiscountamount(shopperCurrency, eachPriceAdjustment);
         } else {
             discountValue = empty(isExternalCall) ? eswHelper.getMoneyObject((eachPriceAdjustment.priceValue * -1), false, false, true).value : eswServiceHelperV3.getHeadlessCartDiscountamount(shopperCurrency, eachPriceAdjustment);
         }
@@ -385,7 +396,7 @@ function getCartDiscounts(cart, beforeDiscountParam, shopperCurrency, isExternal
                     'title': eachPriceAdjustment.promotionID,
                     'description': eachPriceAdjustment.lineItemText,
                     'price': currencyCode + (beforeDiscount - discountValue).toFixed(3),
-                    'discountAmount': currencyCode + discountValue.toFixed(3),
+                    'discountAmount': currencyCode + (eachPriceAdjustment.custom.thresholdDiscountType === 'order' ? String(discountValue) : discountValue.toFixed(3)),
                     'beforeDiscount': currencyCode + beforeDiscount.toFixed(3)
                 }
             };
