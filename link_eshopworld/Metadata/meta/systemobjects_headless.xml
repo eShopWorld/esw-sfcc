@@ -115,6 +115,13 @@
                 <mandatory-flag>false</mandatory-flag>
                 <externally-managed-flag>false</externally-managed-flag>
             </attribute-definition>
+            <attribute-definition attribute-id="eswDeliveryOptions">
+                <display-name xml:lang="x-default">ESW Delivery Options</display-name>
+                <description xml:lang="x-default">ESW Override Shipping Methods detail</description>
+                <type>text</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+            </attribute-definition>
         </custom-attribute-definitions>
     </type-extension>
 
@@ -164,6 +171,27 @@ Value(s) Example: usd|cad|gbp</description>
                 <min-length>0</min-length>
                 <default-value>false</default-value>
             </attribute-definition>
+            <attribute-definition attribute-id="eswHeadlessResponseMapping">
+                <display-name xml:lang="x-default">Esw Headless Cartridge Response Mapping</display-name>
+                <description xml:lang="x-default">Generate response mapping runtime specifically for headless, PWA, or sfNext. This preference takes priority over eswIsPwaKitMappingEnabled to avoid impacting current retailers.</description>
+                <type>enum-of-string</type>
+                <mandatory-flag>false</mandatory-flag>
+                <externally-managed-flag>false</externally-managed-flag>
+                <value-definitions>
+                    <value-definition default="true">
+                        <display xml:lang="x-default">Headless</display>
+                        <value>Headless</value>
+                    </value-definition>
+                    <value-definition>
+                        <display xml:lang="x-default">PWA</display>
+                        <value>PWA</value>
+                    </value-definition>
+                    <value-definition>
+                        <display xml:lang="x-default">SfNext</display>
+                        <value>SfNext</value>
+                    </value-definition>
+                </value-definitions>
+            </attribute-definition>
             <attribute-definition attribute-id="eswPwaUrlExpansionPairs">
                 <display-name xml:lang="x-default">ESW PWA URL Expansion Pairs</display-name>
                 <type>set-of-string</type>
@@ -174,16 +202,13 @@ Value(s) Example: usd|cad|gbp</description>
         <group-definitions>
 			<attribute-group group-id="ESW Headless Integration Configuration">
                 <display-name xml:lang="x-default">ESW Headless Integration Configuration</display-name>
+                <attribute attribute-id="eswHeadlessSiteUrl"/>
+                <attribute attribute-id="eswHeadlessResponseMapping"/>
+                <attribute attribute-id="eswIsPwaKitMappingEnabled"/>
+                <attribute attribute-id="eswPwaUrlExpansionPairs"/>  
                 <attribute attribute-id="eswBasketPricingMapping"/>
 				<attribute attribute-id="eswPriceBookKeyWords"/>
-                <attribute attribute-id="eswHeadlessSiteUrl"/>
-                <attribute attribute-id="eswIsPwaKitMappingEnabled"/>
-            </attribute-group>
-            <attribute-group group-id="ESW PWA Integration Configuration">
-                <display-name xml:lang="x-default">ESW PWA Integration Configuration</display-name>
-                <attribute attribute-id="eswPwaUrlExpansionPairs"/>
-            </attribute-group>
+          </attribute-group>
         </group-definitions>
     </type-extension>
-
 </metadata>

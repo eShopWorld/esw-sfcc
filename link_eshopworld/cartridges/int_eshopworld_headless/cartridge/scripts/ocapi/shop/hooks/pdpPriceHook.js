@@ -1,10 +1,13 @@
 exports.modifyGETResponse = function (scriptProduct, doc) {
-    // API Includes
-    let Status = require('dw/system/Status');
 
     // Script Includes
     let OCAPIHelper = require('*/cartridge/scripts/helper/eswOCAPIHelperHL');
-    OCAPIHelper.eswPdpPriceConversions(scriptProduct, doc);
+    try {
+        OCAPIHelper.eswPdpPriceConversions(scriptProduct, doc);
+    } catch (error) {
+        require('dw/system/Logger').error('ESW product pricing failed: {0}', error.message);
+        const Status = require('dw/system/Status');
+        return new Status(Status.ERROR);
+    }
 
-    return new Status(Status.OK);
 };

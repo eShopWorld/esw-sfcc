@@ -12,8 +12,7 @@ const basketHelper = require('*/cartridge/scripts/helper/eswCoreApiHelper');
 const OCAPIHelper = require('*/cartridge/scripts/helper/eswOCAPIHelperHL');
 const eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
 const eswCoreAPiHelper = require('*/cartridge/scripts/helper/eswCoreApiHelper');
-
-
+const Constants = require('*/cartridge/scripts/util/Constants');
 
 exports.beforePATCH = function (basket) {
     if (request.isSCAPI()) {
@@ -106,5 +105,15 @@ exports.modifyPOSTResponse = function (basket, response) {
         }
     }
     return new Status(Status.OK);
+};
+
+exports.modifyGETResponse = function (basket, response) {
+    if (request.isSCAPI() && eswCoreAPiHelper.pwaMappingValue() !== Constants.SFNEXT_MAPPING_MODE) {
+        OCAPIHelper.setOverridePriceBooks(basket);
+    }
+    basketHelper.sendOverrideShippingMethods(basket, response);
+    if (eswHelper.getEShopWorldModuleEnabled()) {
+        OCAPIHelper.basketItemsModifyResponse(basket, response);
+    }
 };
 

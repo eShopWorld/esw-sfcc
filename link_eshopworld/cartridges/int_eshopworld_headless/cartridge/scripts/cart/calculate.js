@@ -29,6 +29,15 @@ const basketHelper = require('*/cartridge/scripts/helper/eswCoreApiHelper');
  * @param {object} basket The basket to be calculated
  */
 exports.calculate = function (basket, isESWOrderCalculate, currentMethodID) {
+    try {
+        return calculateBasket(basket, isESWOrderCalculate, currentMethodID);
+    } catch (error) {
+        Logger.error('ESW basket calculation failed: {0}', error.message);
+        return new Status(Status.ERROR);
+    }
+};
+
+function calculateBasket(basket, isESWOrderCalculate, currentMethodID) {
     // ===================================================
     // =====   CALCULATE PRODUCT LINE ITEM PRICES    =====
     // ===================================================
@@ -118,7 +127,7 @@ exports.calculate = function (basket, isESWOrderCalculate, currentMethodID) {
     // =====            DONE                         =====
     // ===================================================
     return new Status(Status.OK);
-};
+}
 
 /**
  * @function calculateProductPrices

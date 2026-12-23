@@ -46,6 +46,7 @@ exports.modifyGETResponse = function (order, orderResponse) {
     if (!eswHelper.isEswEnabledEmbeddedCheckout()) {
         OCAPIHelper.handleEswOrderDetailCall(order, orderResponse);
     }
+    OCAPIHelper.updateBreakPaymentOrderResponse(order, orderResponse.paymentInstruments);
     if (!request.isSCAPI() && eswHelper.isEnabledMultiOrigin()) {
         orderResponse.productItems = basketHelper.combineProductItems(orderResponse.productItems);
     }

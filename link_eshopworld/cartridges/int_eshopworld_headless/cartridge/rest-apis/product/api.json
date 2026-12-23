@@ -34,6 +34,16 @@
       "endpoint": "getOrderNumber",
       "schema": "schema.yaml",
       "implementation": "getOrderNumber.js"
+    },
+    {
+      "endpoint": "processEswOrderConfirmation",
+      "schema": "schema.yaml",
+      "implementation": "processEswOrderConfirmation.js"
+    },
+    {
+      "endpoint": "validateInventory",
+      "schema": "schema.yaml",
+      "implementation": "validateInventory"
     }
   ]
 }

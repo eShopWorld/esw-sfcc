@@ -6,7 +6,12 @@ exports.modifyGETResponse = function (doc) {
 
     // Script Includes
     let OCAPIHelper = require('*/cartridge/scripts/helper/eswOCAPIHelperHL');
-    OCAPIHelper.eswSearchSuggestionPriceConversions(doc);
+    try {
+        OCAPIHelper.eswSearchSuggestionPriceConversions(doc);
+    } catch (error) {
+        require('dw/system/Logger').error('ESW search suggestion pricing failed: {0}', error.message);
+        return new Status(Status.ERROR);
+    }
 
     return new Status(Status.OK);
 };

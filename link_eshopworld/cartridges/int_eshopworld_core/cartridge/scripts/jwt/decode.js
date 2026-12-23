@@ -14,7 +14,7 @@ function getHeaderFromJWT(jwt) {
     let encodedHeader = jwt.split('.')[0];
     let Encoding = require('dw/crypto/Encoding');
 
-    let decodedHeader = Encoding.fromBase64(encodedHeader).toString();
+    let decodedHeader = Encoding.fromBase64(jwtHelper.toBase64Encoded(encodedHeader)).toString();
     let jwtHeaderObj = {};
 
     try {
@@ -36,7 +36,7 @@ function getPayloadFromJWT(jwt) {
     let encodedPayload = jwt.split('.')[1];
     let Encoding = require('dw/crypto/Encoding');
 
-    let decodedPayload = Encoding.fromBase64(encodedPayload).toString();
+    let decodedPayload = Encoding.fromBase64(jwtHelper.toBase64Encoded(encodedPayload)).toString();
     let jwtPayloadObj = {};
 
     try {

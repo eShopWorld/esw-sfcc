@@ -57,9 +57,22 @@ paths:
           schema:
             type: string
             minLength: 1
+        - name: c_eswOrderToken
+          in: query
+          description: Order-specific token required to authorize abandonment recovery.
+          required: true
+          schema:
+            type: string
+            minLength: 1
       responses:
         "200":
           description: OK
+        "400":
+          description: Missing or invalid recovery parameters.
+        "404":
+          description: Order unavailable or order token does not match.
+        "500":
+          description: Internal recovery error.
   /getEswTestContent:
     get:
       operationId: getEswTestContent
@@ -96,6 +109,52 @@ paths:
       responses:
         "200":
           description: OK
+  /processEswOrderConfirmation:
+    post:
+      operationId: processEswOrderConfirmation
+      parameters:
+        - $ref: "#/components/parameters/siteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Body
+              properties:
+                Body:
+                  type: string
+      responses:
+        "200":
+          description: OK
+  /validateInventory:
+    post:
+      operationId: validateInventory
+      parameters:
+        - $ref: "#/components/parameters/siteId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - Body
+              properties:
+                Body:
+                  type: string
+      responses:
+        "200":
+          description: Inventory validation result.
+        "400":
+          description: Invalid request body.
+        "401":
+          description: ESW authentication failed.
+        "500":
+          description: Inventory validation failed.
+        "503":
+          description: Service unavailable.
 security:
   - ShopperToken:
       - c_product

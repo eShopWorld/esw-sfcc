@@ -420,6 +420,10 @@ const eswHelperHL = {
                 continue;
             }
             if (priceAdjustment.promotion && priceAdjustment.promotion.promotionClass === dw.campaign.Promotion.PROMOTION_CLASS_ORDER && this.isThresholdEnabled(priceAdjustment.promotion)) {
+                // Do not apply the selected FX rate to order-level threshold discounts because
+                // the discount is calculated from the localized cart total; applying the rate
+                // here would convert the amount twice and produce an incorrect discount.
+                fxRate = 1;
                 discountType = this.getDiscountType(priceAdjustment.promotion);
                 Discount = this.getPromoThresholdAmount(cartTotals, priceAdjustment.promotion);
                 if (Discount === '0.1') {
@@ -516,11 +520,11 @@ const eswHelperHL = {
                 }
                 /* eslint-disable eqeqeq */
                 if (discountType == 'amount_off') {
-                    orderPriceAdjustment = currentBasket.createPriceAdjustment('orderthresholdPromo', new dw.campaign.AmountDiscount(Discount / fxRate));
+                    orderPriceAdjustment = currentBasket.createPriceAdjustment('orderthresholdPromo', new dw.campaign.AmountDiscount(Discount));
                     orderPriceAdjustment.custom.thresholdDiscountType	= 'order';
                 } else if (discountType == 'percentage_off') {
                     percentangeDiscountValue = (cartTotals.value / 100) * Discount;
-                    orderPriceAdjustment = currentBasket.createPriceAdjustment('orderthresholdPromo', new dw.campaign.AmountDiscount(percentangeDiscountValue / fxRate));
+                    orderPriceAdjustment = currentBasket.createPriceAdjustment('orderthresholdPromo', new dw.campaign.AmountDiscount(percentangeDiscountValue));
                     orderPriceAdjustment.custom.thresholdDiscountType	= 'order';
                 }
             } else if (priceAdjustment.promotion && priceAdjustment.promotion.promotionClass === dw.campaign.Promotion.PROMOTION_CLASS_SHIPPING && this.isThresholdEnabled(priceAdjustment.promotion)) {

@@ -17,12 +17,11 @@ exports.getEswTestContent = function () {
         }
         responseJSON = contentBody;
     } catch (e) {
-        logger.error('ESW BMConfigs Error: {0}', e.message);
-        responseJSON = {
-            ResponseCode: '400',
-            ResponseText: 'Error: Internal error',
-            errorMessage: e.message
-        };
+        logger.error('ESW eswTestContent Error: {0}', e.message);
+        RESTResponseMgr
+            .createError(e.statusCode || 500, 'request-error', 'Request failed', 'Request failed')
+            .render();
+        return;
     }
     RESTResponseMgr
         .createSuccess(responseJSON)

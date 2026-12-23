@@ -65,28 +65,49 @@ const OCAPIHelper = {
                 }
 
                 if ('priceRanges' in doc && !empty(doc.priceRanges)) {
-                    for (let priceRangesIndex = 0; priceRangesIndex < doc.priceRanges.length; priceRangesIndex++) {
-                        let currentPriceRange = doc.priceRanges[priceRangesIndex];
+                    for (let i = 0; i < doc.priceRanges.length; i++) {
+                        let currentPriceRange = doc.priceRanges[i];
                         if (!empty(currentPriceRange.maxPrice)) {
-                            doc.priceRanges[priceRangesIndex].maxPrice = eswHelper.getMoneyObject(currentPriceRange.maxPrice.toString(), false, false, !selectedCountryLocalizeObj.applyRoundingModel, selectedCountryLocalizeObj).value;
+                            doc.priceRanges[i].maxPrice = eswHelper.getMoneyObject(currentPriceRange.maxPrice.toString(), false, false, !selectedCountryLocalizeObj.applyRoundingModel, selectedCountryLocalizeObj).value;
                         }
                         if (!empty(currentPriceRange.minPrice)) {
-                            doc.priceRanges[priceRangesIndex].minPrice = eswHelper.getMoneyObject(currentPriceRange.minPrice.toString(), false, false, !selectedCountryLocalizeObj.applyRoundingModel, selectedCountryLocalizeObj).value;
+                            doc.priceRanges[i].minPrice = eswHelper.getMoneyObject(currentPriceRange.minPrice.toString(), false, false, !selectedCountryLocalizeObj.applyRoundingModel, selectedCountryLocalizeObj).value;
                         }
                     }
                 }
 
                 if (doc.variants && doc.variants.length > 0) {
-                    for (let variantsIndex = 0; variantsIndex < doc.variants.length; variantsIndex++) {
-                        let currentVariant = doc.variants[variantsIndex];
-                        if (!empty(currentVariant.price)) {
-                            doc.variants[variantsIndex].price = eswHelper.getMoneyObject(currentVariant.price.toString(), false, false, !selectedCountryLocalizeObj.applyRoundingModel, selectedCountryLocalizeObj).value;
+                    let currentVariant;
+                    let wasOrderable;
+                    for (let i = 0; i < doc.variants.length; i++) {
+                        currentVariant = doc.variants[i];
+                        wasOrderable = !!currentVariant.orderable;
+                        currentVariant.orderable = !eswHelperHL.isProductRestricted(currentVariant.productId, selectedCountryDetail.countryCode);
+                        if (!currentVariant.orderable && wasOrderable) {
+                            currentVariant.orderable = wasOrderable;
                         }
-                        if (currentVariant.variantPrices && !empty(currentVariant.variantPrices)) {
-                            for (let variantPricesIndex = 0; variantPricesIndex < currentVariant.variantPrices.length; variantPricesIndex++) {
-                                doc.variants[variantsIndex].variantPrices[variantPricesIndex].price = eswHelper.getMoneyObject(currentVariant.variantPrices[variantPricesIndex].price.toString(), false, false, !selectedCountryLocalizeObj.applyRoundingModel, selectedCountryLocalizeObj).value;
+                        if (!empty(currentVariant.price)) {
+                            doc.variants[i].price = eswHelper.getMoneyObject(currentVariant.price.toString(),
+                            false, false,
+                            !selectedCountryLocalizeObj.applyRoundingModel,
+                            selectedCountryLocalizeObj).value;
+                        }
+                        if (doc.variants[i].variantPrices && !empty(doc.variants[i].variantPrices)) {
+                            for (let variantPricesIndex = 0; variantPricesIndex < doc.variants[i].variantPrices.length; variantPricesIndex++) {
+                                doc.variants[i].variantPrices[variantPricesIndex].price = eswHelper.getMoneyObject(doc.variants[i].variantPrices[variantPricesIndex].price.toString(),
+                                false, false,
+                                !selectedCountryLocalizeObj.applyRoundingModel,
+                                selectedCountryLocalizeObj).value;
                             }
                         }
+                    }
+                }
+                if (doc.variantPrices && !empty(doc.variantPrices)) {
+                    for (let variantPricesIndex = 0; variantPricesIndex < doc.variantPrices.length; variantPricesIndex++) {
+                        doc.variantPrices[variantPricesIndex].price = eswHelper.getMoneyObject(doc.variantPrices[variantPricesIndex].price.toString(),
+                        false, false,
+                        !selectedCountryLocalizeObj.applyRoundingModel,
+                        selectedCountryLocalizeObj).value;
                     }
                 }
                 doc.c_shopperCurrency = shopperCurrency;
@@ -152,7 +173,6 @@ const OCAPIHelper = {
                         }
 
                         if (doc.hits[i].variants && doc.hits[i].variants.length > 0) {
-                                let modifiedVariants = new ArrayList([]);
                                 for (let variantsIndex = 0; variantsIndex < doc.hits[i].variants.length; variantsIndex++) {
                                     var currentVariant = doc.hits[i].variants[variantsIndex];
                                     // currentVariant.orderable = doc.hits[i].c_eswRestrictedProduct === true;
@@ -160,6 +180,9 @@ const OCAPIHelper = {
                                     false, false,
                                     !selectedCountryLocalizeObj.applyRoundingModel,
                                     selectedCountryLocalizeObj).value;
+                                    if ('price' in doc.hits[i] && !empty(doc.hits[i].price) && variantsIndex === 0) {
+                                        doc.hits[i][coreApiHelper.getEswAttributeMapping('price')] = doc.hits[i].variants[variantsIndex].price;
+                                    }
                                     // Variant prices
                                     if (doc.hits[i].variants[variantsIndex].variantPrices && !empty(doc.hits[i].variants[variantsIndex].variantPrices)) {
                                         for (let variantPricesIndex = 0; variantPricesIndex < doc.hits[i].variants[variantsIndex].variantPrices.length; variantPricesIndex++) {
@@ -174,7 +197,6 @@ const OCAPIHelper = {
 
                                     // }
                                 }
-                                doc.hits[i].variants = modifiedVariants;
                             }
                         }
                         doc.hits[i].c_shopperCurrency = shopperCurrency;
@@ -230,13 +252,28 @@ const OCAPIHelper = {
         let pricingHelper = require('*/cartridge/scripts/helper/eswPricingHelper').eswPricingHelper,
             param = request.httpParameters;
          if (request.isSCAPI()) {
-            let selectedCountryDetail = eswHelper.getCountryDetailByParam(request.httpParameters);
+            // Same country source as the price conversion hooks: c_country header first, then locale
+            let shopperCountry = eswHelper.getHeadlessLocale(request);
+            let selectedCountryDetail = !empty(shopperCountry)
+                ? eswHelper.getSelectedCountryDetail(shopperCountry)
+                : eswHelper.getCountryDetailByParam(request.httpParameters);
 
             if (!empty(selectedCountryDetail.countryCode) && selectedCountryDetail.isFixedPriceModel) {
                 let currencyCode = selectedCountryDetail.defaultCurrencyCode;
                 if (!empty(currencyCode)) {
                     pricingHelper.setOverridePriceBooks(selectedCountryDetail.countryCode, currencyCode, basket);
+                    // Product/search requests have no basket, so the helper does not align the session currency
+                    // and a currency left over from a previous country would return no price from the override price books
+                    if (!basket && session.currency.currencyCode !== currencyCode) {
+                        let currency = require('dw/util/Currency').getCurrency(currencyCode);
+                        if (!empty(currency)) {
+                            session.setCurrency(currency);
+                        }
+                    }
                 }
+            } else {
+                eswHelper.setAllAvailablePriceBooks();
+                this.setBaseCurrencyPriceBookSFNext(eswHelper.getBaseCurrencyPreference(selectedCountryDetail.countryCode));
             }
         } else {
             let localeCountryCode = eswHelper.getHeadlessLocale(request);
@@ -270,7 +307,7 @@ const OCAPIHelper = {
                     shopperLocale = !empty(param.locale) ? param.locale[0] : order.customerLocaleID;
                 }
                 try {
-                    var result = checkoutHelper.callEswCheckoutAPI(order, localeCountryCode, shopperCurrency, shopperLocale);
+                    let result = checkoutHelper.callEswCheckoutAPI(order, localeCountryCode, shopperCurrency, shopperLocale);
                     if (!empty(result)) {
                         if (request.isSCAPI()) {
                             let lang = request.locale &&
@@ -581,9 +618,25 @@ const OCAPIHelper = {
                     return item.countryCode === localeCountryCode;
                 });
             }
+            // Preserve a shopper-selected override method when it remains valid for the shipment.
+            let currentShipment = basket.defaultShipment;
+            let currentMethod = currentShipment ? currentShipment.shippingMethod : null;
+            let currentMethodID = currentMethod ? currentMethod.ID : null;
+            if (!empty(isOverrideCountry) && isOverrideCountry[0] != null && currentMethod != null) {
+                let overrideMethodIDs = isOverrideCountry[0].shippingMethod.ID;
+                let applicableMethods = ShippingMgr.getShipmentShippingModel(currentShipment).getApplicableShippingMethods().toArray();
+                let applicableMethodIDs = applicableMethods.map(function (method) {
+                    return method.ID;
+                });
+                let isCurrentMethodStillApplicable = applicableMethodIDs.indexOf(currentMethodID) !== -1;
+                if (overrideMethodIDs.indexOf(currentMethodID) !== -1 && isCurrentMethodStillApplicable) {
+                    return;
+                }
+            }
             Transaction.wrap(function () {
                 if (!empty(isOverrideCountry) && isOverrideCountry[0] != null) {
-                    if (eswHelperHL.getShippingServiceType(basket, localeCountryCode, isOverrideCountry) === 'POST') {
+                    let shippingServiceType = eswHelperHL.getShippingServiceType(basket, localeCountryCode, isOverrideCountry);
+                    if (shippingServiceType === 'POST') {
                         eswHelperHL.applyShippingMethod(basket, 'POST', localeCountryCode, true);
                     } else {
                         eswHelperHL.applyShippingMethod(basket, 'EXP2', localeCountryCode, true);
@@ -632,14 +685,32 @@ const OCAPIHelper = {
         return subTotal;
     },
     handleEswOrderDetailCall: function (order, orderResponse) {
+        let eswShopperCurrencyCode = null;
         if (request.isSCAPI()) {
+            let ocHelper = require('*/cartridge/scripts/helper/orderConfirmationHelper').getEswOcHelper();
+            let eswShopperCurrencyPaymentAmount = ocHelper.getEswOrderAttribute(order ,'shopperCurrencyPaymentAmount');
+            if (empty(eswShopperCurrencyPaymentAmount)) {
+                let checkoutTotal = ocHelper.getEswOrderAttribute(order ,'checkoutTotal');
+                if (!empty(checkoutTotal)) {
+                    eswShopperCurrencyPaymentAmount = Number(checkoutTotal.shopper.amount);
+                }
+            } else {
+                eswShopperCurrencyPaymentAmount = Number(String(eswShopperCurrencyPaymentAmount).replace(/^[A-Z]{3}/, ''));
+            }
+            let currencyObj = ocHelper.getEswOrderAttribute(order, 'checkoutTotal');
+            if (currencyObj && typeof currencyObj === 'object') {
+                eswShopperCurrencyCode = currencyObj.shopper.currency;
+            } else {
+                currencyObj = ocHelper.getEswOrderAttribute(order, 'shopperCurrencyPaymentAmount');
+                if (currencyObj) {
+                    eswShopperCurrencyCode = currencyObj.substring(0, 3);
+                }
+            }
             try {
-                let eswShopperCurrencyCode = null,
-                    order = orderResponse;
+                let order = orderResponse;
                 let apiOrder = order;
-                eswShopperCurrencyCode = 'c_eswShopperCurrencyCode' in order && order.c_eswShopperCurrencyCode ? order.c_eswShopperCurrencyCode : null;
                 if (eswShopperCurrencyCode != null) {
-                    orderResponse.orderTotal = order.c_eswShopperCurrencyPaymentAmount;
+                    orderResponse.orderTotal = eswShopperCurrencyPaymentAmount;
                     orderResponse.currency = eswShopperCurrencyCode;
                     orderResponse.shippingTotal = order.c_eswShopperCurrencyDeliveryPriceInfo;
                     orderResponse.productSubTotal = this.getCalculatedSubTotal(orderResponse.productItems);
@@ -692,7 +763,56 @@ const OCAPIHelper = {
             }
         }
     },
-    
+    /**
+     * Returns the shipping promotion callout message for the given promotion ID.
+     *
+     * @param {dw.order.Basket} basket - Basket object
+     * @param {string} promotionId - Promotion ID
+     * @returns {string|null} Promotion callout message
+     */
+    shippingPromotionCalloutMessage: function (basket, promotionId) {
+        try {
+            if (!basket || !basket.shipments || !basket.shipments.length) {
+                return null;
+            }
+
+            let promotions = basket.shipments[0].shipping_method &&
+                basket.shipments[0].shipping_method.shipping_promotions;
+
+            if (!promotions) {
+                return null;
+            }
+
+            let promotion = null;
+
+            for (let i = 0; i < promotions.length; i++) {
+                if (promotions[i].promotion_id === promotionId) {
+                    promotion = promotions[i];
+                    break;
+                }
+            }
+
+            if (!promotion || !promotion.calloutMsg) {
+                return null;
+            }
+
+            let callout = promotion.calloutMsg;
+
+            if (typeof callout === 'string') {
+                return callout;
+            }
+
+            for (let key in callout) {
+                if (callout[key]) {
+                    return callout[key];
+                }
+            }
+
+            return null;
+        } catch (error) {
+            return null;
+        }
+    },
     /**
      * Modify basket, this function should use whenever change in basket is required
      * @param {*} basketOrCustomer - is it basket or customer object
@@ -751,8 +871,14 @@ const OCAPIHelper = {
                             docBasket.shippingTotal = eswHelper.getMoneyObject(docBasket.shippingTotal.toString(), false, false, false, selectedCountryLocalizeObj).value;
                         }
                     }
+
                     if (docBasket.orderPriceAdjustments.length > 0) {
                         collections.forEach(docBasket.orderPriceAdjustments, function (orderPriceAdjustment) {
+                            // Skip the synthetic order-threshold promotion because its amount is already
+                            // converted using the selected FX rate when the price adjustment is created.
+                            if (orderPriceAdjustment.promotionId === 'orderthresholdPromo') {
+                                return;
+                            }
                             orderPriceAdjustment.price = eswHelper.getMoneyObject(orderPriceAdjustment.price.toString(), false, false, !selectedCountryLocalizeObj.applyRoundingModel, selectedCountryLocalizeObj, true).value;
                         });
                     }
@@ -773,13 +899,48 @@ const OCAPIHelper = {
                 modifiedLi = eswHelper.modifyLineItems(basketLineItems, selectedCountryLocalizeObj);
                 docBasket.productItems = modifiedLi.docModifiedLineItems;
                 if (request.isSCAPI()) {
+                    collections.forEach(docBasket.productItems, function (productItem) {
+                        if (!productItem.bonusProductLineItem && empty(productItem.priceAdjustments) && !empty(productItem.basePrice)) {
+                            const Money = require('dw/value/Money');
+                            let lineItemTotal = new Money(Number(productItem.basePrice), shopperCurrency).multiply(Number(productItem.quantity));
+                            productItem.price = lineItemTotal.value;
+                            productItem.priceAfterItemDiscount = lineItemTotal.value;
+                        }
+                    });
                     docBasket.productSubTotal = this.getBasketCalculatedSubTotal(docBasket.productItems);
+                }
+                let hasFixedPricePromotion = false;
+                if (request.isSCAPI() && !selectedCountryDetail.isFixedPriceModel && selectedCountryLocalizeObj.applyRoundingModel) {
+                    let mappingMode = coreApiHelper.pwaMappingValue();
+                    if (mappingMode === Constants.PWA_MAPPING_MODE || mappingMode === Constants.SFNEXT_MAPPING_MODE) {
+                        for (let itemIndex = 0; itemIndex < docBasket.productItems.length; itemIndex++) {
+                            let adjustments = docBasket.productItems[itemIndex].priceAdjustments;
+                            if (!empty(adjustments)) {
+                                for (let adjustmentIndex = 0; adjustmentIndex < adjustments.length; adjustmentIndex++) {
+                                    let appliedDiscount = adjustments[adjustmentIndex].appliedDiscount;
+                                    if (appliedDiscount && String(appliedDiscount.type).toLowerCase() === 'fixed_price') {
+                                        hasFixedPricePromotion = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (eswHelper.isEnabledMultiOrigin()) {
                     docBasket.productItems = basketHelper.combineProductItems(docBasket.productItems);
                 }
                 docBasket.c_isOrderAbleBasket = modifiedLi.isOrderableBasket;
                 docBasket.orderTotal = eswHelper.getGrandTotal(currentBasket, selectedCountryDetail);
+                if (hasFixedPricePromotion || request.isSCAPI()) {
+                    const Money = require('dw/value/Money');
+                    let orderTotal = new Money(docBasket.productSubTotal, shopperCurrency);
+                    if (!empty(docBasket.orderPriceAdjustments)) {
+                        collections.forEach(docBasket.orderPriceAdjustments, function (adjustment) {
+                            orderTotal = orderTotal.add(new Money(adjustment.price, shopperCurrency));
+                        });
+                    }
+                    docBasket.orderTotal = orderTotal.value;
+                }
                 // Shipping Item promo callout convert
                 if (docBasket.shippingItems && !empty(docBasket.shippingItems)) {
                     let modifiedShippingItems = new ArrayList([]);
@@ -788,7 +949,8 @@ const OCAPIHelper = {
                         let currentShippingItemPriceAdjustments = currentShippingItem.priceAdjustments;
                         for (let paIndex = 0; paIndex < currentShippingItemPriceAdjustments.length; paIndex++) {
                             let currentShippingItemPriceAdjustment = currentShippingItemPriceAdjustments[paIndex];
-                            let shipmentItemConvertedPromoMsg = eswServiceHelperV3.convertPromotionMessage(currentShippingItemPriceAdjustment.itemText, selectedCountryDetail, selectedCountryLocalizeObj);
+                            let calloutMessage = this.shippingPromotionCalloutMessage(docBasket, currentShippingItemPriceAdjustment.promotionId);
+                            let shipmentItemConvertedPromoMsg = eswServiceHelperV3.convertPromotionMessage(!empty(calloutMessage) ? calloutMessage : currentShippingItemPriceAdjustment.itemText, selectedCountryDetail, selectedCountryLocalizeObj);
                             currentShippingItem.priceAdjustments[paIndex].itemText = shipmentItemConvertedPromoMsg;
                             modifiedShippingItems.add(currentShippingItem);
                         }
@@ -874,12 +1036,17 @@ const OCAPIHelper = {
      * @param {Object} paymentInstruments - Order paymentInstruments object from OCAPI Response
      */
     updateBreakPaymentOrderResponse: function (order, paymentInstruments) {
-        if (order.getPaymentInstruments() && order.getPaymentInstruments().length > 1) {
-            collections.forEach(order.getPaymentInstruments(), function (pis, index) {
+        let orderPaymentInstruments = order && order.getPaymentInstruments ? order.getPaymentInstruments() : null;
+        if (orderPaymentInstruments && paymentInstruments) {
+            collections.forEach(orderPaymentInstruments, function (pis, index) {
                 let pisInfo = pis.paymentTransaction;
-                if (pisInfo && pisInfo.custom && 'eswPaymentMethodCardBrand' in pisInfo.custom) {
-                    paymentInstruments[index].paymentMethodId = pisInfo.custom.eswPaymentMethodCardBrand;
-                    paymentInstruments[index].amount = pisInfo.custom.eswPaymentMethodCardBrand !== 'GiftCertificate' && 'eswPaymentAmount' in pisInfo.custom ? pisInfo.custom.eswPaymentAmount : pisInfo.amount.value;
+                let paymentInstrument = paymentInstruments[index];
+                if (paymentInstrument && pisInfo && pisInfo.custom && 'eswPaymentMethodCardBrand' in pisInfo.custom) {
+                    paymentInstrument.c_eswPaymentMethodCardBrand = pisInfo.custom.eswPaymentMethodCardBrand;
+                    if (orderPaymentInstruments.length > 1) {
+                        paymentInstrument.paymentMethodId = pisInfo.custom.eswPaymentMethodCardBrand;
+                        paymentInstrument.amount = pisInfo.custom.eswPaymentMethodCardBrand !== 'GiftCertificate' && 'eswPaymentAmount' in pisInfo.custom ? pisInfo.custom.eswPaymentAmount : pisInfo.amount.value;
+                    }
                 }
             });
         }
@@ -999,6 +1166,26 @@ const OCAPIHelper = {
             }
         } catch (error) {
             Logger.error(error.message + error.stack);
+        }
+    },
+    /*
+     * Function that is used to set the pricebook and update session currency
+     */
+    setBaseCurrencyPriceBookSFNext: function (currencyCode) {
+        let Currency = require('dw/util/Currency');
+        const logger = require('dw/system/Logger');
+        try {
+            let BasketMgr = require('dw/order/BasketMgr');
+            let HookMgr = require('dw/system/HookMgr');
+            let currentBasket = BasketMgr.getCurrentOrNewBasket();
+            let currency = Currency.getCurrency(currencyCode);
+                if (!empty(currency)) {
+                    session.setCurrency(currency);
+                }
+                currentBasket.updateCurrency();
+                HookMgr.callHook('dw.order.calculate', 'calculate', currentBasket);
+        } catch (e) {
+            logger.error('Error while applying override price Error: {0} {1}', e.message, e.stack);
         }
     }
 };

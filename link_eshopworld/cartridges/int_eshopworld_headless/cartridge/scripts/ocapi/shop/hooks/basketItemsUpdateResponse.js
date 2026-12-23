@@ -8,6 +8,16 @@ const collections = require('*/cartridge/scripts/util/collections');
 const Transaction = require('dw/system/Transaction');
 const basketCalculationHelpers = require('*/cartridge/scripts/helpers/basketCalculationHelpers');
 const eswCoreAPiHelper = require('*/cartridge/scripts/helper/eswCoreApiHelper');
+const Constants = require('*/cartridge/scripts/util/Constants');
+
+exports.afterPOST = function (basket) {
+    try {
+        return require('./basketHooks').afterPOST(basket);
+    } catch (error) {
+        logger.error('ESW basket item post-processing failed: {0}', error.message);
+        return new Status(Status.ERROR);
+    }
+};
 
 exports.modifyPOSTResponse = function (basket, doc) {
     if (request.isSCAPI()) {
@@ -87,21 +97,24 @@ exports.beforePATCH = function (basket) {
 
 exports.afterPATCH = function (basket) {
     if (request.isSCAPI()) {
+        let isEswEnabled = false;
         try {
             let eswHelperHL = require('*/cartridge/scripts/helper/eswHelperHL');
-            if (eswCoreHelper.getEShopWorldModuleEnabled()) {
+            isEswEnabled = eswCoreHelper.getEShopWorldModuleEnabled();
+            if (isEswEnabled) {
                 let selectedCountryDetail = eswCoreHelper.getCountryDetailByParam(request.httpParameters);
                 let selectedCountryLocalizeObj = eswCoreHelper.getCountryLocalizeObj(selectedCountryDetail);
                 Transaction.wrap(function () {
                     if (empty(basket.shipments[0].shippingMethodID)) {
                         eswCoreHelper.applyOverrideShipping(basket, selectedCountryDetail.countryCode);
                     }
-                    if (!selectedCountryDetail.isFixedPriceModel) {
-                        let cartTotals = eswCoreHelper.getMoneyObject(basket.getAdjustedMerchandizeTotalPrice(false), false, false, !selectedCountryLocalizeObj.applyRoundingModel, selectedCountryLocalizeObj).value;
-                        eswHelperHL.adjustThresholdDiscounts(basket, cartTotals, selectedCountryLocalizeObj);
-                        basketCalculationHelpers.calculateTotals(basket);
-                        eswCoreHelper.removeThresholdPromo(basket);
-                    }
+                    basketCalculationHelpers.calculateTotals(basket);
+                    let cartTotals = selectedCountryDetail.isFixedPriceModel
+                        ? basket.getAdjustedMerchandizeTotalPrice(false).decimalValue
+                        : eswCoreHelper.getMoneyObject(basket.getAdjustedMerchandizeTotalPrice(false), false, false, !selectedCountryLocalizeObj.applyRoundingModel, selectedCountryLocalizeObj).value;
+                    eswHelperHL.adjustThresholdDiscountsPwa(basket, cartTotals, selectedCountryLocalizeObj);
+                    basketCalculationHelpers.calculateTotals(basket);
+                    eswCoreHelper.removeThresholdPromo(basket);
                 });
             }
         } catch (e) {
@@ -121,6 +134,9 @@ exports.afterPATCH = function (basket) {
             }
         } else {
             basketCalculationHelpers.calculateTotals(basket);
+            if (isEswEnabled) {
+                eswCoreHelper.removeThresholdPromo(basket);
+            }
         }
     }
     return new Status(Status.OK);
@@ -144,6 +160,9 @@ exports.beforePOST = function (basket, items) {
     if (request.isSCAPI()) {
         try {
             if (eswCoreHelper.getEShopWorldModuleEnabled()) {
+                if (eswCoreAPiHelper.pwaMappingValue() === Constants.SFNEXT_MAPPING_MODE) {
+                    OCAPIHelper.setOverridePriceBooks(basket);
+                }
                 let selectedCountryDetail = eswCoreHelper.getCountryDetailByParam(request.httpParameters);
                 Transaction.wrap(function () {
                     if (selectedCountryDetail.isFixedPriceModel) {

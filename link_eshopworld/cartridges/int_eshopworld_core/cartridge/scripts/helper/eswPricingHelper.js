@@ -51,11 +51,20 @@ const eswPricingHelper = {
             selectedFxRate = fxRates.filter(function (rates) {
                 return rates.toShopperCurrencyIso === shopperCurrencyIso && rates.fromRetailerCurrencyIso === baseCurrency;
             });
-            if (empty(selectedFxRate)) {
-                let currencyFxRate = {
-                    fromRetailerCurrencyIso: (shopperCurrencyIso === baseCurrency) ? baseCurrency : shopperCurrencyIso,
+        }
+        if (empty(selectedFxRate) && (shopperCurrencyIso === baseCurrency || !empty(fxRates))) {
+            if (shopperCurrencyIso === baseCurrency) {
+                let baseCurrencyFxRate = {
+                    fromRetailerCurrencyIso: baseCurrency,
                     rate: '1',
-                    toShopperCurrencyIso: (shopperCurrencyIso === baseCurrency) ? baseCurrency : shopperCurrencyIso
+                    toShopperCurrencyIso: baseCurrency
+                };
+                selectedFxRate.push(baseCurrencyFxRate);
+            } else {
+                let currencyFxRate = {
+                    fromRetailerCurrencyIso: shopperCurrencyIso,
+                    rate: '1',
+                    toShopperCurrencyIso: shopperCurrencyIso
                 };
                 selectedFxRate.push(currencyFxRate);
             }
@@ -160,12 +169,14 @@ const eswPricingHelper = {
     */
     getConvertedPrice: function (localizePrice, localizeObj, conversionPrefs) {
         let eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
+        let localizeObjCountryCode = localizeObj.countryCode || localizeObj.localizeCountryObj.countryCode;
         conversionPrefs = conversionPrefs || this.getConversionPreference(localizeObj);
-        if ((!eswHelper.isEswEnabledSparkPricingConversion() && !this.isFixedPriceCountry(localizeObj.localizeCountryObj.countryCode)) || (!eswHelper.isEswEnabledSparkPricingConversion() && !empty(conversionPrefs.selectedFxRate) && !this.isFixedPriceCountry(localizeObj.localizeCountryObj.countryCode))) {
+        if ((!eswHelper.isEswEnabledSparkPricingConversion() && !this.isFixedPriceCountry(localizeObjCountryCode)) || (!eswHelper.isEswEnabledSparkPricingConversion() && !empty(conversionPrefs.selectedFxRate) && !this.isFixedPriceCountry(localizeObjCountryCode))) {
+            let fxRate = conversionPrefs.selectedFxRate[0].rate;
             let applyRoundingModel = (typeof localizeObj.applyRoundingModel === 'string') ? localizeObj.applyRoundingModel.toLowerCase() === 'true' : localizeObj.applyRoundingModel;
             let applyCountryAdjustments = (typeof localizeObj.applyCountryAdjustments === 'string') ? localizeObj.applyCountryAdjustments.toLowerCase() === 'true' : localizeObj.applyCountryAdjustments;
             localizePrice = (applyCountryAdjustments) ? this.applyESWCountryAdjustments(localizePrice, conversionPrefs.selectedCountryAdjustments) : localizePrice;
-            localizePrice = new Number((localizePrice * conversionPrefs.selectedFxRate[0].rate).toFixed(2));
+            localizePrice = new Number((localizePrice * fxRate).toFixed(2));
             localizePrice = (applyRoundingModel) ? this.applyESWRoundingRule(localizePrice, conversionPrefs.selectedRoundingRule) : localizePrice;
         }
         return typeof localizePrice !== 'number' ? Number(localizePrice) : localizePrice;

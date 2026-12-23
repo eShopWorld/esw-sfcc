@@ -63,7 +63,7 @@ function execute() {
             }
         }, 'custom.nonCheckoutEcommerce = {0} AND custom.isnonCheckoutOrderExported != {1}', true, true);
     } catch (e) {
-        Logger.error('eswExportMarketPlaceOrders' + JSON.stringify(e));
+        Logger.error('eswExportMarketPlaceOrders failed: {0}', e.message);
         eswHelper.eswInfoLogger('eswExportMarketPlaceOrders Error', e, e.message, e.stack);
         return new Status(Status.ERROR);
     }

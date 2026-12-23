@@ -25,11 +25,10 @@ exports.getOrderNumber = function () {
         }
     } catch (e) {
         logger.error('ESW getOrderNumber Error: {0}', e.message);
-        responseJSON = {
-            ResponseCode: '400',
-            ResponseText: 'Error: Internal error',
-            errorMessage: e.message
-        };
+        RESTResponseMgr
+            .createError(e.statusCode || 500, 'request-error', 'Request failed', 'Request failed')
+            .render();
+        return;
     }
     RESTResponseMgr
         .createSuccess(responseJSON)

@@ -43,7 +43,10 @@ const CheckoutRequestBuilder = {
      * @returns {Object} - the metadataItems Array
      */
     getRetailerCheckoutMetadataItems: function (shopperLocale) {
-        let URLUtils = require('dw/web/URLUtils');
+        const URLUtils = require('dw/web/URLUtils');
+        const Constants = require('*/cartridge/scripts/util/Constants.js');
+        const eswCoreApiHelper = require('*/cartridge/scripts/helper/eswCoreApiHelper');
+        let isPwaMappingEnabled = [Constants.PWA_MAPPING_MODE, Constants.SFNEXT_MAPPING_MODE].includes(eswCoreApiHelper.headlessSiteMappingValue());
         let metadataItems = eswHelper.getMetadataItems(),
             currentInstance = eswHelper.getSelectedInstance(),
             obj = {},
@@ -63,13 +66,27 @@ const CheckoutRequestBuilder = {
                 if (metadataItem.indexOf('OrderConfirmationBase64EncodedAuth') !== -1 && eswHelper.getBasicAuthEnabled() && !empty(eswHelper.getBasicAuthPassword())) {
                     obj.Value = eswHelper.encodeBasicAuth();
                 } else if (metadataItem.indexOf('OrderConfirmationUri') !== -1) {
-                    let httpsUrl = URLUtils.https(new dw.web.URLAction(metadataItem.substring(i + 1), Site.ID, shopperLocale));
-                    let orderConfirmationUri = httpsUrl.toString();
+                    let orderConfirmationUri;
+                    if (isPwaMappingEnabled && !eswHelper.isEswEnabledEmbeddedCheckout()) {
+                        orderConfirmationUri = eswHelper.getBaseUrl(eswHelper.getEswHeadlessSiteUrl())
+                            + Constants.PROCESS_ESW_ORDER_CONFIRMATION_ENDPOINT
+                            + '?siteId=' + encodeURIComponent(Site.ID);
+                    } else {
+                        let httpsUrl = URLUtils.https(new dw.web.URLAction(metadataItem.substring(i + 1), Site.ID, shopperLocale));
+                        orderConfirmationUri = httpsUrl.toString();
+                    }
                     Logger.info('Order Confirmation URL: {0}', orderConfirmationUri);
                     obj.Value = orderConfirmationUri;
                 } else if (metadataItem.indexOf('InventoryCheckUri') !== -1) {
-                    let httpsUrl = URLUtils.https(new dw.web.URLAction(metadataItem.substring(i + 1), Site.ID, shopperLocale));
-                    let inventoryCheckUri = httpsUrl.toString();
+                    let inventoryCheckUri;
+                    if (isPwaMappingEnabled && !eswHelper.isEswEnabledEmbeddedCheckout()) {
+                        inventoryCheckUri = eswHelper.getBaseUrl(eswHelper.getEswHeadlessSiteUrl())
+                            + Constants.VALIDATE_INVENTORY_ENDPOINT
+                            + '?siteId=' + encodeURIComponent(Site.ID);
+                    } else {
+                        let httpsUrl = URLUtils.https(new dw.web.URLAction(metadataItem.substring(i + 1), Site.ID, shopperLocale));
+                        inventoryCheckUri = httpsUrl.toString();
+                    }
                     Logger.info('Inventory URL: {0}', inventoryCheckUri);
                     obj.Value = inventoryCheckUri;
                 } else {
@@ -103,6 +120,10 @@ const CheckoutRequestBuilder = {
                 obj[urlExpansionPairs[index].substring(0, i)] = actionURL.replace(/{countryCode}+/g, !empty(shopperCountry) ? shopperCountry.toLowerCase() : '');
             } else {
                 obj[urlExpansionPairs[index].substring(0, i)] = pwaSiteMainUrl + '/' + urlExpansionPairs[index].substring(i + 1);
+            }
+
+            if(urlExpansionPairs[index].split('|')[0].indexOf('InventoryCheckFailurePageUrl') !== -1) {
+                obj[urlExpansionPairs[index].substring(0, i)]+= '?error=inventoryCheckFailure';
             }
         }
         obj.metadataItems = this.getRetailerCheckoutMetadataItems(shopperLocale);
@@ -152,6 +173,10 @@ const CheckoutRequestBuilder = {
 
         } else {
             bodyJSON.retailerCartId = order.orderNo;
+            bodyJSON.retailerCheckoutExperience.metadataItems.push({
+                name: 'SecureOrderToken',
+                value: order.getOrderToken()
+            });
         }
         if (!('registration' in bodyJSON.shopperCheckoutExperience) || empty(bodyJSON.shopperCheckoutExperience.registration)) {
             let registration = {};
@@ -185,6 +210,7 @@ const CheckoutRequestBuilder = {
      * @returns {Object} - Service Object
      */
     getPreorderServiceV2: function () {
+        const eswLogHelper = require('*/cartridge/scripts/helper/eswLogHelper');
         let preorderCheckoutServiceName = eswHelper.getCheckoutServiceName();
         let shopperCountry = eswHelper.getHeadlessLocale(request);
         let preorderServicev2 = dw.svc.LocalServiceRegistry.createService(preorderCheckoutServiceName, {
@@ -195,21 +221,21 @@ const CheckoutRequestBuilder = {
                 // eslint-disable-next-line no-param-reassign
                 service.URL = (!empty(eswHelper.getRussianStorageDataUrl()) && shopperCountry === 'RU') ? eswHelper.getRussianStorageDataUrl() : service.URL;
                 service.setRequestMethod('post');
-                eswHelper.eswInfoLogger('Esw Checkout/ Pre Order Request : ', params.requestBody);
+                eswHelper.eswInfoLogger('Esw Checkout/ Pre Order Request', eswLogHelper.sanitizeLogMessage(params.requestBody));
                 return params.requestBody;
             },
             parseResponse: function (service, listOutput) {
-                eswHelper.eswInfoLogger('Esw Checkout/ Pre Order Response', listOutput.text);
+                eswHelper.eswInfoLogger('Esw Checkout/ Pre Order Response', eswLogHelper.sanitizeLogMessage(listOutput.text));
                 return listOutput.text;
             },
             filterLogMessage: function (message) {
-                return message;
+                return eswLogHelper.sanitizeLogMessage(message);
             },
             getRequestLogMessage: function (serviceRequest) {
-                return serviceRequest;
+                return eswLogHelper.sanitizeLogMessage(serviceRequest);
             },
             getResponseLogMessage: function (serviceResponse) {
-                return serviceResponse;
+                return eswLogHelper.sanitizeLogMessage(serviceResponse.text);
             }
         });
         return preorderServicev2;
@@ -239,8 +265,8 @@ function callEswCheckoutAPI(order, shopperCountry, shopperCurrency, shopperLocal
 
         let oAuthResult = oAuthObj.call(formData);
         if (oAuthResult.status === 'ERROR' || empty(oAuthResult.object)) {
-            Logger.error('ESW Service Error: {0}', oAuthResult.errorMessage);
-            eswHelper.eswInfoLogger('callEswCheckoutAPI auth issue Error', '401', oAuthResult.errorMessage, 'N/A');
+            Logger.error('ESW checkout authentication failed');
+            eswHelper.eswInfoLogger('callEswCheckoutAPI auth issue Error', '401');
             return null;
         }
 
@@ -263,7 +289,7 @@ function callEswCheckoutAPI(order, shopperCountry, shopperCurrency, shopperLocal
             requestBody: JSON.stringify(requestBody)
         });
     } catch (error) {
-        eswHelper.eswInfoLogger('callEswCheckoutAPI Error', error, error.message, error.stack);
+        eswHelper.eswInfoLogger('callEswCheckoutAPI Error', '[REDACTED]');
     }
     return result;
 }
@@ -323,12 +349,16 @@ function setEswOrderAttributes(order, localizeObj, conversionPrefs) {
             return country.value === localizeObj.localizeCountryObj.countryCode;
         });
         if (empty(isFixedPriceCountry)) {
-            order.custom.eswFxrate = Number(conversionPrefs.selectedFxRate[0].rate).toFixed(4);
+            if(order.custom && 'eswFxrate' in order.custom) {
+                order.custom.eswFxrate = Number(conversionPrefs.selectedFxRate[0].rate).toFixed(4);
+            }
         } else {
             let defaultCurrencyCode = localizeObj.localizeCountryObj.currencyCode,
                 overridePricebooks = eswHelper.getOverridePriceBooks(localizeObj.localizeCountryObj.countryCode);
             if (overridePricebooks.length > 0 && defaultCurrencyCode !== eswHelper.getPriceBookCurrency(overridePricebooks[0])) {
-                order.custom.eswFxrate = Number(conversionPrefs.selectedFxRate[0].rate).toFixed(4);
+                if(order.custom && 'eswFxrate' in order.custom) {
+                    order.custom.eswFxrate = Number(conversionPrefs.selectedFxRate[0].rate).toFixed(4);
+                }
             }
         }
     }
@@ -357,10 +387,14 @@ function setOverrideShippingMethods(order, localizeObj, conversionPrefs) {
             currencyIso = localizeObj.localizeCountryObj.currencyCode,
             shippingOverrides = eswHelper.getOverrideShipping(),
             shippingRates = [],
+            shippingRateToMethodIDMap = {},
             shippingRate = {},
             discountObj = {},
             shippingMethod = null,
             isOverrideCountry;
+        let originalShippingMethodID = !empty(cart.defaultShipment) && !empty(cart.defaultShipment.shippingMethod)
+            ? cart.defaultShipment.shippingMethod.ID
+            : null;
         let preorderCheckoutServiceName = eswHelper.getCheckoutServiceName();
         let v2Flag = true;
         if (preorderCheckoutServiceName.indexOf('EswCheckoutV3Service') !== -1) {
@@ -371,7 +405,6 @@ function setOverrideShippingMethods(order, localizeObj, conversionPrefs) {
                 return item.countryCode === shopperCountry;
             });
         }
-
         if (!empty(isOverrideCountry)) {
             if (!empty(isOverrideCountry[0].shippingMethod.ID)) {
                 localizeObj.applyRoundingModel = 'true';
@@ -384,8 +417,20 @@ function setOverrideShippingMethods(order, localizeObj, conversionPrefs) {
                     }
                 }
                 let isConversionDisabled = 'disableConversion' in isOverrideCountry[0] && isOverrideCountry[0].disableConversion === 'true';
-                for (let rate in isOverrideCountry[0].shippingMethod.ID) {
-                    shippingMethod = eswHelperHL.applyShippingMethod(cart, isOverrideCountry[0].shippingMethod.ID[rate], shopperCountry, false);
+                let shippingMethodIDs = isOverrideCountry[0].shippingMethod.ID;
+                let applicableShippingMethodIDs = require('dw/order/ShippingMgr')
+                    .getShipmentShippingModel(cart.defaultShipment)
+                    .getApplicableShippingMethods()
+                    .toArray()
+                    .map(function (method) {
+                        return method.ID;
+                    });
+                let shouldRestoreOriginalShippingMethod = originalShippingMethodID &&
+                    shippingMethodIDs.indexOf(originalShippingMethodID) !== -1 &&
+                    applicableShippingMethodIDs.indexOf(originalShippingMethodID) !== -1;
+                for (let rate in shippingMethodIDs) {
+                    let methodIDToCalculate = shippingMethodIDs[rate];
+                    shippingMethod = eswHelperHL.applyShippingMethod(cart, methodIDToCalculate, shopperCountry, false);
                     if (shippingMethod != null && cart.adjustedShippingTotalPrice.valueOrNull != null) {
                         discountObj = eswServiceHelperV3.getDeliveryDiscounts(cart, isConversionDisabled, localizeObj, conversionPrefs);
                         let adjustedShippingCost = (isConversionDisabled || cart.adjustedShippingTotalPrice.value === 0) ? cart.adjustedShippingTotalPrice.value : pricingHelper.getConvertedPrice(Number(cart.adjustedShippingTotalPrice), localizeObj, conversionPrefs);
@@ -413,11 +458,33 @@ function setOverrideShippingMethods(order, localizeObj, conversionPrefs) {
                             };
                         }
                         shippingRates.push(shippingRate);
+                        shippingRateToMethodIDMap[shippingRates.length - 1] = methodIDToCalculate;
                     }
-                    shippingMethod = !empty(shippingRates) ? eswHelperHL.applyShippingMethod(cart, shippingRates[0].deliveryOption, shopperCountry, true) : null;
-                    cart.custom.eswDeliveryOptions = JSON.stringify(shippingRates);
+                    let methodIDToRestore = shouldRestoreOriginalShippingMethod
+                        ? originalShippingMethodID
+                        : !empty(shippingRates)
+                            ? shippingRates[0].deliveryOption
+                            : null;
+                    let restoreIsNotifyReq = shouldRestoreOriginalShippingMethod ? false : true;
+                    shippingMethod = methodIDToRestore
+                        ? eswHelperHL.applyShippingMethod(cart, methodIDToRestore, shopperCountry, restoreIsNotifyReq)
+                        : null;
                     localizeObj.applyCountryAdjustments = 'true';
                 }
+                if (!empty(originalShippingMethodID) && !empty(shippingRates) && shippingRates.length > 1) {
+                    let selectedRateIndex = -1;
+                    for (let i = 0; i < shippingRates.length; i++) {
+                        if (shippingRateToMethodIDMap[i] === originalShippingMethodID) {
+                            selectedRateIndex = i;
+                            break;
+                        }
+                    }
+                    if (selectedRateIndex > 0) {
+                        let selectedRate = shippingRates.splice(selectedRateIndex, 1)[0];
+                        shippingRates.unshift(selectedRate);
+                    }
+                }
+                cart.custom.eswDeliveryOptions = JSON.stringify(shippingRates);
             } else if (!empty(cart.defaultShipment) && !empty(cart.defaultShipment.shippingPriceAdjustments)) {
                 for (let i in cart.defaultShipment.shippingPriceAdjustments) {
                     let adjustment = cart.defaultShipment.shippingPriceAdjustments[i];

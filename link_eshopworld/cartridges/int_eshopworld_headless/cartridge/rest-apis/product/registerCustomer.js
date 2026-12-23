@@ -48,18 +48,11 @@ exports.getRegisterCustomer = function () {
             };
         }
     } catch (e) {
-        if (!empty(orderNumber) && !empty(existerCustomer) && existerCustomer.registered) {
-            redirect = pwaUrl + '/login';
-        } else {
-            redirect = pwaUrl + '/registration';
-        }
         logger.error('ESW RegisterCustomer Error: {0}', e.message);
-        responseJSON = {
-            ResponseCode: '400',
-            ResponseText: 'Error: Internal error',
-            errorMessage: e.message,
-            redirectUrl: redirect
-        };
+        RESTResponseMgr
+            .createError(e.statusCode || 500, 'request-error', 'Request failed', 'Request failed')
+            .render();
+        return;
     }
     RESTResponseMgr
         .createSuccess(responseJSON)

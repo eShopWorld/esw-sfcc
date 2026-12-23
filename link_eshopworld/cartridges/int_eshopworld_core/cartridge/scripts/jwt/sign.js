@@ -3,7 +3,6 @@ const Encoding = require('dw/crypto/Encoding');
 const Bytes = require('dw/util/Bytes');
 const Signature = require('dw/crypto/Signature');
 const StringUtils = require('dw/util/StringUtils');
-const Mac = require('dw/crypto/Mac');
 
 const JWTAlgoToSFCCMapping = jwtHelper.JWTAlgoToSFCCMapping;
 
@@ -23,32 +22,8 @@ function signWithRSA(input, privateKey, algorithm) {
     return Encoding.toBase64(signedBytes);
 }
 
-/**
- * Signs the input using HMAC algorithm.
- * @param {string} input - The input string to sign.
- * @param {string} secret - The secret key to use for signing.
- * @param {string} algorithm - The algorithm to use for signing.
- * @returns {string} - The base64 encoded signature.
- */
-function signWithHMAC(input, secret, algorithm) {
-    let mac = new Mac(JWTAlgoToSFCCMapping[algorithm]);
-    let inputInBytes = new Bytes(input);
-    let secretInBytes = new Bytes(secret);
-
-    let output = mac.digest(inputInBytes, secretInBytes);
-
-    return Encoding.toBase64(output);
-}
-
 const JWTAlgoToSignMapping = {
-    RS256: signWithRSA,
-    RS384: signWithRSA,
-    RS512: signWithRSA,
-    HS256: signWithHMAC,
-    HS384: signWithHMAC,
-    HS512: signWithHMAC,
-    PS256: signWithRSA,
-    PS384: signWithRSA
+    RS256: signWithRSA
 };
 
 /**

@@ -27,9 +27,11 @@ function isContainEswAndNonExcludedFields(attributeID) {
 
     // Define the exclusion list
     let exclusionList = [
+        'eswProductionClientIdentifier',
+        'eswClientIdentifier',
+        'eswBasicAuthIdentifier',
         'eswProductionClientSecret',
-        'eswClientSecret',
-        'eswBasicAuthPassword'
+        'eswClientSecret'
     ];
 
     // 1. Check if the string is in the exclusion list

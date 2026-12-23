@@ -13,6 +13,7 @@ exports.afterPATCH = function (basket) {
             let selectedCountryLocalizeObj = eswCoreHelper.getCountryLocalizeObj(selectedCountryDetail);
             Transaction.wrap(function () {
                 if (!selectedCountryDetail.isFixedPriceModel) {
+                    basketCalculationHelpers.calculateTotals(basket);
                     let cartTotals = eswCoreHelper.getMoneyObject(basket.getAdjustedMerchandizeTotalPrice(false), false, false, !selectedCountryLocalizeObj.applyRoundingModel, selectedCountryLocalizeObj).value;
                     eswHelperHL.adjustThresholdDiscountsPwa(basket, cartTotals, selectedCountryLocalizeObj);
                     basketCalculationHelpers.calculateTotals(basket);

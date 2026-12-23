@@ -319,7 +319,7 @@ const cartHelpers = {
                 // Get quantity
                 groupLineItemInfo.quantity.value += currentLineItem.quantityValue;
                 // Getting Total Price
-                moTotalPriceVal += !empty(order.custom.eswShopperCurrencyCode)
+                moTotalPriceVal += !empty(ocHelper.getEswOrderAttribute(lineItemContainer.originalOrder, 'eswShopperCurrencyCode', '', true))
                                         ? (currentLineItem.custom.eswShopperCurrencyItemPriceInfo * currentLineItem.quantityValue)
                                         : Number((currentLineItem.adjustedPrice));
                 groupLineItemInfo.moTotalLiPrice = new dw.value.Money(Number(moTotalPriceVal), order.currencyCode);

@@ -10,6 +10,7 @@ const Resource = require('dw/web/Resource');
 
 const eswCoreBmHelper = require('*/cartridge/scripts/helper/eswBmHelper');
 const eswHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
+const coreApiHelper = require('*/cartridge/scripts/helper/eswCoreApiHelper');
 const Currency = require('dw/util/Currency');
 const RESTResponseMgr = require('dw/system/RESTResponseMgr');
 
@@ -45,7 +46,19 @@ exports.getBmConfigs = function () {
             filteredFields.eswNativeShippingEnabledMsg = Resource.msg('hide.shipping.disclaimer.msg', 'esw', null);
         }
         filteredFields.eswgetTopLevelDomain = eswHelper.getTopLevelDomain();
-
+        // ESW checkout disclaimer message: only include when module enabled, country supported and selectedCountryDetail available
+        filteredFields.eswCheckoutDisclaimerMessage = '';
+        try {
+            if (eswHelper.getEShopWorldModuleEnabled() && selectedCountryDetail && eswHelper.checkIsEswAllowedCountry(selectedCountryDetail.countryCode)) {
+                // Use scoped helper which verifies asset exists, is online and has non-empty body
+                filteredFields.eswCheckoutDisclaimerMessage = coreApiHelper.getContentAssetIfOnline('esw-checkout-disclaimer-message') || '';
+            } else {
+                filteredFields.eswCheckoutDisclaimerMessage = '';
+            }
+        } catch (e) {
+            filteredFields.eswCheckoutDisclaimerMessage = '';
+        }
+        filteredFields.eswModuleEnabled = eswHelper.getEShopWorldModuleEnabled();
         // Ab Tasty fields
         filteredFields.isAbTastyEnabled = eswHelper.isEswEnabledAbTasty();
         filteredFields.abTastyScriptPath = filteredFields.isAbTastyEnabled ? eswHelper.getEswAbTastyScriptPaths() : null;
@@ -76,16 +89,17 @@ exports.getBmConfigs = function () {
                 isFixedPriceModel: selectedCountryDetail.isFixedPriceModel,
                 fxRate: !empty(selectedCountryLocalizeObj.selectedFxRate) ? selectedCountryLocalizeObj.selectedFxRate.rate : null,
                 roundingModel: selectedCountryLocalizeObj.selectedRoundingRule,
-                countryAdjustments: selectedCountryLocalizeObj.selectedCountryAdjustments
+                countryAdjustments: selectedCountryLocalizeObj.selectedCountryAdjustments,
+                isEswSupported: selectedCountryDetail.isSupportedByESW,
+                retailerBaseCurrency: eswHelper.getBaseCurrencyPreference()
             }
         }
     } catch (e) {
         logger.error('ESW BMConfigs Error: {0}', e.message);
-        responseJSON = {
-            ResponseCode: '400',
-            ResponseText: 'Error: Internal error',
-            errorMessage: e.message
-        };
+        RESTResponseMgr
+            .createError(e.statusCode || 500, 'request-error', 'Request failed', 'Request failed')
+            .render();
+        return;
     }
     RESTResponseMgr
         .createSuccess(responseJSON)

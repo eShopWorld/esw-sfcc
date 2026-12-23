@@ -9,6 +9,7 @@ const Resource = require('dw/web/Resource');
 const eswCoreHelper = require('*/cartridge/scripts/helper/eswCoreHelper').getEswHelper;
 const eswHelperHL = require('*/cartridge/scripts/helper/eswHelperHL');
 const eswTimeZoneHelper = require('*/cartridge/scripts/helper/eswTimeZoneHelper');
+const eswCoreApiHelper = require('*/cartridge/scripts/helper/eswCoreApiHelper');
 
 const PwaCoreHelper = {
     getPwaUrl: function () {
@@ -73,6 +74,7 @@ const PwaCoreHelper = {
      * @returns {Object} - Site.js complete object to export
      */
     getPwaSitesData: function () {
+        let result;
         let allEswCountries = eswCoreHelper.getAllCountries();
         let defaultCurrency = eswCoreHelper.getBaseCurrencyPreference();
         let currentSite = Site.getCurrent();
@@ -81,6 +83,7 @@ const PwaCoreHelper = {
         let allowedLocalesArr = !empty(allowedLocales) ? allowedLocales.toArray() : [];
         let supportedLocals = [];
         let supportedCurrencies = [];
+        let sfNextMapping = eswCoreApiHelper.pwaMappingValue();
         for (let i = 0; i < allEswCountries.length; i++) {
             let currentEswCountry = allEswCountries[i];
             if (allowedLocalesArr.indexOf(currentEswCountry.locale) !== -1) {
@@ -88,7 +91,7 @@ const PwaCoreHelper = {
                 if (supportedCurrencies.indexOf(preferedCurrency) === -1) {
                     supportedCurrencies.push(preferedCurrency);
                 }
-                var siteConfigLocales = currentEswCountry.locales
+                let siteConfigLocales = currentEswCountry.locales
                     .split(',')
                     .map(locale => locale.trim().replace('_', '-'));
                 for (let index = 0; index < siteConfigLocales.length; index++) {
@@ -101,21 +104,27 @@ const PwaCoreHelper = {
                         isFixedPriceModel: currentEswCountry.isFixedPriceModel,
                         isSupportedByESW: currentEswCountry.isSupportedByESW,
                         countryCode: currentEswCountry.value,
-                        actualCurrency: currentEswCountry.defaultCurrencyCode
+                        actualCurrency: currentEswCountry.defaultCurrencyCode,
+                        countryName: currentEswCountry.displayValue
                     });
                 }
             }
         }
         let defaultLocale = 'en-US';
-        return [{
-            id: currentSiteId,
-            l10n: {
-                supportedCurrencies: supportedCurrencies,
-                defaultCurrency: defaultCurrency,
-                defaultLocale: defaultLocale,
-                supportedLocales: supportedLocals
-            }
-        }];
+        if(sfNextMapping != 'sfnext'){
+            result = [{
+                        id: currentSiteId,
+                        l10n: {
+                            supportedCurrencies: supportedCurrencies,
+                            defaultCurrency: defaultCurrency,
+                            defaultLocale: defaultLocale,
+                            supportedLocales: supportedLocals
+                        }
+                    }];
+        }else{
+            result = [{"id":currentSiteId,"defaultLocale": defaultLocale,"defaultCurrency": defaultCurrency,"supportedLocales": supportedLocals,"supportedCurrencies":supportedCurrencies}];
+        }
+        return result;
     },
     /**
      * set customer custom object

@@ -14,9 +14,19 @@ const sendASNtoESWHelper = require('*/cartridge/scripts/jobs/sendASNtoESW').getS
  * @returns {dw.system.Status} - Status object
  */
 function execute() {
-    let order;
+    let order,orders;
     if (eswHelper.isEswCheckoutOnlyPackagesExportEnabled()) {
-        let orders = OrderMgr.searchOrders(
+        try {
+            orders = OrderMgr.searchOrders(
+            // eslint-disable-next-line no-multi-str
+            'shippingStatus = {0} AND (custom.eswOrderConfirmationPayload != null) \
+            AND (custom.eswCreateOutboundShipment = null OR custom.eswCreateOutboundShipment = false) \
+            AND (custom.eswReceivedASN = null OR custom.eswReceivedASN = false)',
+            'creationDate desc',
+            dw.order.Order.SHIPPING_STATUS_SHIPPED
+        );
+    } catch (error) {
+             orders = OrderMgr.searchOrders(
             // eslint-disable-next-line no-multi-str
             'shippingStatus = {0} AND (custom.eswShopperCurrencyCode != null) \
             AND (custom.eswCreateOutboundShipment = null OR custom.eswCreateOutboundShipment = false) \
@@ -24,6 +34,7 @@ function execute() {
             'creationDate desc',
             dw.order.Order.SHIPPING_STATUS_SHIPPED
         );
+    }
         try {
             while (orders.hasNext()) {
                 order = orders.next();

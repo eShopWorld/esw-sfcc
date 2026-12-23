@@ -49,6 +49,10 @@
 			"script": "./ocapi/shop/hooks/basketHooks.js"
 		},
 		{
+			"name": "dw.ocapi.shop.basket.modifyGETResponse",
+			"script": "./ocapi/shop/hooks/basketHooks.js"
+		},
+		{
 			"name": "dw.ocapi.shop.basket.beforePATCH",
 			"script": "./ocapi/shop/hooks/basketHooks.js"
 		},

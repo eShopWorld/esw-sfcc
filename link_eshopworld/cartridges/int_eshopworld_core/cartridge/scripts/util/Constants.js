@@ -39,6 +39,8 @@ exports.CUSTOMER_AUTH = 'customers/auth?client_id=';
 exports.EMBEDDED_CHECKOUT_QUERY_PARAM = 'eswiframeurl';
 exports.EMBEDDED_CHECKOUT_ENDPOINT_HEADLESS = 'EShopWorld-EswEmbeddedCheckout?';
 exports.EMBEDDED_CHECKOUT_ENDPOINT_HEADLESS_SITE_GENESIS = 'EShopWorldSG-EswEmbeddedCheckout?';
+exports.PROCESS_ESW_ORDER_CONFIRMATION_ENDPOINT = 'esw/processEswOrderConfirmation';
+exports.VALIDATE_INVENTORY_ENDPOINT = 'esw/validateInventory';
 exports.EQUALS_OPERATOR = '=';
 exports.COUNTRY_CODE = '?country-code=';
 exports.REGISTERATION_URL_VALUE_SG = 'EShopWorldSG-RegisterCustomer';
@@ -52,6 +54,8 @@ exports.ESW_SERVICES_URLS = {
     EswGetAsnPackage: 'https://logistics-package-api.{environment}.eshopworld.{domainSuffix}/api/{version}/Package/GetAsnPackage',
     EswPriceFeedService: 'https://pricing-advisor-api.{environment}.eshopworld.{domainSuffix}/api/{version}/StandardAdvice',
     EswOcapiService: 'https://{bmHostname}/s/{siteId}/dw/shop/{ocapiVersion}/',
+    EswOcapiBasketService: 'https://{bmHostname}/s/{siteId}/dw/shop/{ocapiVersion}/baskets/{basket_id}',
+    EswOcapiOrderService: 'https://{bmHostname}/s/{siteId}/dw/shop/{ocapiVersion}/orders',
     EswOAuthService: 'https://security-sts.{environment}.eshopworld.{domainSuffix}/connect/token',
     ESWCatalogService: 'https://logistics-customscatalog-api.{environment}.eshopworld.{domainSuffix}/api/{version}/RetailerCatalog',
     EswMoInventorySync: 'https://{bmHostname}/s/-/dw/data/{ocapiVersion}/inventory_lists/{inventory_ID}/product_inventory_records/{productID}'
@@ -78,6 +82,8 @@ exports.ESW_LINE_ITEM_CANCEL_SUCCEEDED_EVENT = 'eshopworld.platform.events.oms.l
 exports.ESW_ORDER_CANCEL_SUCCEEDED_EVENT = 'eshopworld.platform.events.oms.ordercancelsucceededevent';
 exports.ESW_ORDER_HOLD_STATUS_UPDATED_EVENT = 'eshopworld.platform.events.oms.orderholdstatusupdatedevent';
 exports.LOCALE_QUERY_PARAM = 'locale';
+exports.SFNEXT_MAPPING_MODE = 'sfnext';
+exports.PWA_MAPPING_MODE = 'pwa';
 exports.ESW_NO_OPERATION_STATUS = '204';
 exports.NO_APPEASEMRNT_PERFORMED_MSG = 'No appeasement performed';
 exports.NO_ORDER_RETURN_PERFORMED_MSG = 'No order return performed';

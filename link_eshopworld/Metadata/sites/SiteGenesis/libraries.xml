@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<library xmlns="http://www.demandware.com/xml/impex/library/2006-10-31" library-id="RefArchSharedLibrary">
+<library xmlns="http://www.demandware.com/xml/impex/library/2006-10-31" library-id="SiteGenesisSharedLibrary">
   <content content-id="eswGeoIpChangeWarning">
     <display-name xml:lang="x-default">Location change warning</display-name>
     <online-flag>true</online-flag>
